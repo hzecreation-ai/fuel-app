@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kerozen — ton ravito d’endurance, calculé et rappelé</title>
-<meta name="description" content="Appli Android gratuite, sans pub, sans compte : glucides, eau et sodium par heure, ravito avec tes produits, rappels pendant l’effort. Vélo, course, trail.">
+<meta name="description" content="Glucides, eau, sodium : ton plan de ravito et des rappels pendant l’effort. Appli Android gratuite, sans pub ni compte, pour vélo, course, trail, natation et triathlon.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0A0C0F">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:site_name" content="Kerozen">
 <meta property="og:title" content="Kerozen — ton ravito d’endurance, calculé et rappelé">
-<meta property="og:description" content="Appli Android gratuite, sans pub, sans compte : glucides, eau et sodium par heure, ravito avec tes produits, rappels pendant l’effort. Vélo, course, trail.">
+<meta property="og:description" content="Glucides, eau, sodium : ton plan de ravito et des rappels pendant l’effort. Appli Android gratuite, sans pub ni compte, pour vélo, course, trail, natation et triathlon.">
 <!-- À COMPLÉTER quand l'adresse du site sera connue : <link rel="canonical">, <meta property="og:url"> et <meta property="og:image"> (image de partage 1200 × 630 tirée de la bannière, à produire). -->
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icone-180.png">
 <link rel="preload" href="fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=1">
+<link rel="stylesheet" href="css/site.css?v=2">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -26,6 +26,8 @@
   <symbol id="s-gemme" viewBox="-50 -56 100 112"><path fill="currentColor" d="M-18.43 -43.98Q0 -56 18.43 -43.98L35.95 -32.56Q46 -26 46.48 -14.01L47.52 12.01Q48 24 37.82 30.36L11.87 46.58Q0 54 -11.87 46.58L-37.82 30.36Q-48 24 -47.52 12.01L-46.48 -14.01Q-46 -26 -35.95 -32.56Z"/></symbol>
   <symbol id="i-bike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6l3.5 7M9 9.5l3.2 7 2.8-7M8 6.5h2.6M15 9.5l-.9-3h2.4"/></g></symbol>
   <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14.5" cy="4.5" r="2" fill="currentColor"/><path d="M13 8.5 10.5 14l3.5 2.5-1 4.5M10.5 14 8 17l-3.5.5M13 8.5l3.5 3 3-1M13 8.5 9 9l-1.5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-swim" viewBox="0 0 24 24"><circle cx="18" cy="11.2" r="2.3" fill="currentColor"/><path d="M4.6 13.2C5.8 8 9.4 5.2 12.8 5.6c1.1.2 2.1.8 2.8 1.8M2 16.4q2-1.6 4 0t4 0 4 0 4 0 4 0M2 20.6q2-1.6 4 0t4 0 4 0 4 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19.5Q3.75 17.7 5.5 19.5T9 19.5"/><circle cx="12" cy="12.5" r="3.6"/><path d="M16.5 7.5 21 3M16.8 3H21v4.2"/></g><circle cx="12" cy="12.5" r="1.1" fill="currentColor"/></symbol>
   <symbol id="i-trail" viewBox="0 0 24 24"><path d="M2.5 19.5 9 8l4.2 7 2.3-3.5 6 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-chevd" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -71,6 +73,8 @@
           <li class="puce"><svg aria-hidden="true"><use href="#i-bike"/></svg>Vélo</li>
           <li class="puce"><svg aria-hidden="true"><use href="#i-run"/></svg>Course à pied</li>
           <li class="puce"><svg aria-hidden="true"><use href="#i-trail"/></svg>Trail</li>
+          <li class="puce"><svg aria-hidden="true"><use href="#i-swim"/></svg>Natation</li>
+          <li class="puce"><svg aria-hidden="true"><use href="#i-tri"/></svg>Triathlon</li>
         </ul>
         <h1 id="titre-principal"><span class="ac-l">Ton ravito d’endurance,</span> calculé et rappelé.</h1>
         <p class="chapeau">Kerozen calcule tes besoins en glucides, en eau et en sodium, compose ton ravito avec tes produits, puis te rappelle chaque prise pendant l’effort.</p>
@@ -204,6 +208,50 @@
     </div>
   </section>
 
+  <!-- 5 bis. Natation (texte repris de la fiche Play Store, paragraphe NATATION ; aucun chiffre de dose) -->
+  <section class="wrap apres natation" id="natation" aria-labelledby="t-natation">
+    <div class="apres__texte">
+      <p class="etiquette">Natation</p>
+      <h2 id="t-natation"><span class="ac-l">Ton accompagnateur</span> sait quoi te tendre.</h2>
+      <p class="lead">Kerozen prépare aussi tes séances de natation, en piscine ou en eau libre.</p>
+      <ul class="coches apres__liste">
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>En piscine, ou en eau libre sans ravitaillement, rien n’est prévu pendant la nage&nbsp;: Kerozen te donne des repères pour avant et après la séance.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>En eau libre avec ravitaillement, <span class="insecable">au-delà</span> de 1&nbsp;h&nbsp;30&nbsp;: des prises à l’arrêt, en quantité limitée, et une carte pour ton accompagnateur avec l’heure et le contenu de chaque arrêt.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Seule l’eau compte dans le calcul (température, combinaison), pas la météo de l’air.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Aucun rappel pendant la nage&nbsp;: l’écran de la séance montre l’heure du prochain arrêt et quoi tendre.</span></li>
+      </ul>
+    </div>
+    <div class="apres__visuel">
+      <svg class="deco deco--fleur" aria-hidden="true"><use href="#s-fleur"/></svg>
+      <picture class="capture">
+        <source type="image/webp" srcset="img/capture-natation-480.webp 480w, img/capture-natation-720.webp 720w, img/capture-natation-960.webp 960w" sizes="(min-width: 1024px) 316px, 250px">
+        <img src="img/capture-natation-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Carte accompagnateur d’une séance de natation en eau libre, départ à 08:00&nbsp;: quatre arrêts, de 09:00 à 10:30, avec pour chacun la boisson à tendre et les gels.">
+      </picture>
+    </div>
+  </section>
+
+  <!-- 5 ter. Triathlon (texte repris de la fiche Play Store, paragraphe TRIATHLON ; aucun chiffre de dose) -->
+  <section class="wrap apres" id="triathlon" aria-labelledby="t-triathlon">
+    <div class="apres__texte">
+      <p class="etiquette">Triathlon</p>
+      <h2 id="t-triathlon"><span class="ac-l">Ton triathlon,</span> segment par segment.</h2>
+      <p class="lead">Kerozen prépare aussi tes triathlons&nbsp;: natation, T1, vélo, T2 et course à pied, dans une seule séance.</p>
+      <ul class="coches apres__liste">
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Choisis un format (S, M, L, XXL) ou saisis librement chaque segment.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Rien n’est prévu en nageant ni dans les transitions&nbsp;: les glucides de la nage sont reportés sur le vélo, sans dépasser son plafond.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Une seule limite de perte d’eau pour tout le triathlon, pas une par segment. Si elle risque d’être dépassée, Kerozen te prévient&nbsp;: bois selon ta soif, sans te forcer.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Pendant la séance, un appui par sport («&nbsp;Je pars à vélo&nbsp;», «&nbsp;Je pars courir&nbsp;»)&nbsp;: Kerozen te rappelle les prises du vélo et de la course, jamais pendant la natation ni les transitions.</span></li>
+      </ul>
+    </div>
+    <div class="apres__visuel">
+      <svg class="deco deco--gemme" aria-hidden="true"><use href="#s-gemme"/></svg>
+      <picture class="capture">
+        <source type="image/webp" srcset="img/capture-triathlon-480.webp 480w, img/capture-triathlon-720.webp 720w, img/capture-triathlon-960.webp 960w" sizes="(min-width: 1024px) 316px, 250px">
+        <img src="img/capture-triathlon-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran Horaires des prises d’un triathlon M, départ à 17:15&nbsp;: rien pendant la natation ni pendant T1, puis une prise toutes les 20 minutes sur le vélo, premiers glucides à 18:06.">
+      </picture>
+    </div>
+  </section>
+
   <!-- 6. Tes produits, tes sports -->
   <section class="wrap" aria-labelledby="t-produits">
     <h2 id="t-produits"><span class="ac-l ac-lg-inline">Tes produits,</span> tes sports.</h2>
@@ -222,13 +270,13 @@
       </article>
       <article class="carte-cap">
         <div>
-          <h3 class="t-carte">Vélo, course ou trail&nbsp;: à toi de jouer.</h3>
-          <p>Choisis ton sport principal au premier lancement, et ajoute les autres si tu en pratiques plusieurs.</p>
+          <h3 class="t-carte">Vélo, course, trail, natation ou triathlon&nbsp;: à toi de jouer.</h3>
+          <p>Choisis ton sport principal au premier lancement, et ajoute les autres si tu en pratiques plusieurs. Le triathlon se choisit à chaque nouvelle séance.</p>
         </div>
         <div class="carte-cap__shot">
           <picture class="capture">
-            <source type="image/webp" srcset="img/capture-8-480.webp 480w, img/capture-8-720.webp 720w, img/capture-8-960.webp 960w" sizes="240px">
-            <img src="img/capture-8-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Premier lancement, étape Ton sport : choix entre vélo, course à pied et trail.">
+            <source type="image/webp" srcset="img/capture-sports-480.webp 480w, img/capture-sports-720.webp 720w, img/capture-sports-960.webp 960w" sizes="240px">
+            <img src="img/capture-sports-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran Nouvelle séance&nbsp;: choix entre vélo, course à pied, trail, natation et triathlon. Le triathlon est choisi, au format M, environ 2&nbsp;h&nbsp;45.">
           </picture>
         </div>
       </article>

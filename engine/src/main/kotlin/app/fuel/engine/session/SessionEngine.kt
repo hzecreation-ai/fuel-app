@@ -67,8 +67,16 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
      * Calcul d'une séance. Erreurs, dans l'ordre et sans doublon : glucides, puis eau et sodium (BUG-013), puis
      * contrôles liés au catalogue ([catalogErrors], ticket 084-c).
      */
-    fun calculate(input: SessionInput): EngineResult<SessionResult> {
-        val outcome = calculateTargets(input)
+    fun calculate(input: SessionInput): EngineResult<SessionResult> = calculate(input, allowedFluidDeficitMl = null)
+
+    /**
+     * Calcul d'une séance avec un déficit hydrique toléré fourni (mL, étape `ALLOWED_FLUID_DEFICIT`) : réservé au vélo et
+     * à la course d'un triathlon (`MultisportEngine`, ticket 124, moteur v12 : part de la marge de 2 % partagée sur tout
+     * le triathlon). `null` : celui de la séance simple. Le reste du calcul (glucides, garde-fous de l'eau, sodium) est
+     * celui de [calculate].
+     */
+    internal fun calculate(input: SessionInput, allowedFluidDeficitMl: Double?): EngineResult<SessionResult> {
+        val outcome = calculateTargets(input, allowedFluidDeficitMl)
         val catalog = catalogErrors(input)
         if (catalog.isEmpty()) return outcome
         val previous = (outcome as? EngineResult.Invalid)?.errors.orEmpty()
@@ -92,7 +100,7 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
         )
     }
 
-    private fun calculateTargets(input: SessionInput): EngineResult<SessionResult> {
+    private fun calculateTargets(input: SessionInput, allowedFluidDeficitMl: Double?): EngineResult<SessionResult> {
         val carbOutcome = when (carbMethod(input)) {
             CarbMethod.POWER -> calculatePower(input, input.intensity as SessionIntensity.Power)
             CarbMethod.PERCEIVED -> calculatePerceived(input)
@@ -103,14 +111,19 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
 
             is EngineResult.Success -> carbOutcome.value
         }
-        return withCarbs(input, carbs)
+        return withCarbs(input, carbs, allowedFluidDeficitMl)
     }
 
     /**
-     * Suite du calcul une fois les glucides acceptés : durée retenue, puis eau et sodium. `DURATION_MISSING` si aucune
-     * durée n'est connue (défensif : les calculateurs de glucides refusent déjà une séance sans durée ni parcours).
+     * Suite du calcul une fois les glucides acceptés : durée retenue, puis eau et sodium (déficit toléré
+     * [allowedFluidDeficitMl] s'il est fourni, ticket 124). `DURATION_MISSING` si aucune durée n'est connue (défensif :
+     * les calculateurs de glucides refusent déjà une séance sans durée ni parcours).
      */
-    internal fun withCarbs(input: SessionInput, carbs: SessionCarbs): EngineResult<SessionResult> {
+    internal fun withCarbs(
+        input: SessionInput,
+        carbs: SessionCarbs,
+        allowedFluidDeficitMl: Double? = null
+    ): EngineResult<SessionResult> {
         val durationMinutes = input.durationMinutes
             ?: carbs.step(StepId.ESTIMATED_DURATION)?.times(MINUTES_PER_HOUR)
             ?: return EngineResult.Invalid(listOf(InputError.DURATION_MISSING))
@@ -121,7 +134,7 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
         val waterCap = stops?.let { n -> rules.maxWaterPerIntakeMl?.let { IntakeWaterCap(n, it) } }
         val hydrationOutcome = hydration.calculate(
             hydrationInput(input, durationMinutes, hydrationIntensity(input.intensity, carbs))
-                .copy(intakeWaterCap = waterCap)
+                .copy(intakeWaterCap = waterCap, allowedFluidDeficitMl = allowedFluidDeficitMl)
         )
         val cappedCarbs = stops?.let { n ->
             rules.maxCarbsPerIntakeGrams?.let { withIntakeCap(carbs, durationMinutes, n, it) }

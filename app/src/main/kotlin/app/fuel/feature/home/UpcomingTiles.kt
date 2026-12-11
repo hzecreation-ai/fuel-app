@@ -1,5 +1,6 @@
 package app.fuel.feature.home
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,8 +50,10 @@ import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
+import app.fuel.ui.displayName
 import app.fuel.ui.iconRes
 import app.fuel.ui.labelRes
+import app.fuel.ui.sportLabel
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes
@@ -309,9 +312,9 @@ internal fun AppRow(
     val session = item.session
     val id = session.id
     val summary = plannedSummary(session)
-    val sport = stringResource(session.sport.labelRes())
+    val sport = session.sportLabel()
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
-    val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
+    val name = session.displayName()
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
     // Ticket 082 : séance prévue d'un jour passé (liste filtrée, calendrier), jamais démarrée. BUG-208 : un sport sans
     // rappel pendant l'effort (natation) n'avait rien à démarrer, elle est « Terminée » comme dans l'historique.
@@ -365,11 +368,13 @@ internal fun AppRow(
             }
         },
         // Ticket 084-g : séance sans prise pendant, ses conseils ; sinon son plan.
-        onClick = { if (item.nothingDuring) actions.onAdvice(id) else actions.onCompose(id) }
+        // Ticket 085-d1 : un triathlon s'ouvre sur son résultat.
+        onClick = { if (item.nothingDuring || item.consultOnly) actions.onAdvice(id) else actions.onCompose(id) }
     ) {
         RowTexts(
             name = name,
             sport = session.sport,
+            icon = session.iconRes(),
             day = row.date,
             showDay = true,
             details = listOfNotNull(
@@ -423,8 +428,8 @@ internal fun intervalsLink(
 @Composable
 internal fun DoneRow(row: WeekRow.Done, position: SegmentPosition, onOpen: (Long) -> Unit) {
     val session = row.session
-    val sport = stringResource(session.sport.labelRes())
-    val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
+    val sport = session.sportLabel()
+    val name = session.originName?.takeIf { it.isNotBlank() } ?: session.displayName()
     val state = stringResource(
         if (session.status == SessionStatus.ABANDONED) R.string.history_kind_abandoned else R.string.upcoming_badge_done
     )
@@ -445,6 +450,7 @@ internal fun DoneRow(row: WeekRow.Done, position: SegmentPosition, onOpen: (Long
         RowTexts(
             name = name,
             sport = session.sport,
+            icon = session.iconRes(),
             day = row.date,
             showDay = true,
             details = listOfNotNull(sport, HomeHeadlineModel.time(row.time), durationText(session.durationMin)),
@@ -476,10 +482,13 @@ private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (
         StatusPillState.Neutral to R.string.home_hero_schedule_todo
     }
 
-    HeroStep.READY -> null
+    HeroStep.READY, HeroStep.FOLLOW -> null
 
     // Ticket 084-g (CA9) : « Rien pendant », pas de triangle de démarrage.
     HeroStep.NOTHING_DURING -> StatusPillState.Neutral to R.string.home_week_nothing_during
+
+    // Ticket 085-d1 : triathlon, aucune étape de préparation avant les 085-d2 et 085-d3.
+    HeroStep.CONSULT -> null
 }
 
 /**
@@ -493,6 +502,7 @@ private fun RowTexts(
     name: String,
     sport: Sport?,
     day: LocalDate?,
+    @DrawableRes icon: Int? = null,
     showDay: Boolean,
     details: List<String>,
     fromIntervals: Boolean
@@ -517,7 +527,7 @@ private fun RowTexts(
     // Icône alignée sur la première ligne quand le détail passe à la ligne (police agrandie).
     Row(verticalAlignment = Alignment.Top) {
         Icon(
-            painterResource(sport.iconRes()),
+            painterResource(icon ?: sport.iconRes()),
             // Décoratif : le sport est écrit juste à côté.
             contentDescription = null,
             tint = palette.onSurfaceVariant,

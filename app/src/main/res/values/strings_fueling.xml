@@ -112,4 +112,7 @@
     <string name="proposal_issue_add_plain_water_for_carbs_and_sodium">Ajoute de l\'eau plate à tes favoris pour mieux ajuster les glucides et le sodium.</string>
     <string name="proposal_issue_add_plain_water_for_carbs">Ajoute de l\'eau plate à tes favoris pour mieux ajuster les glucides.</string>
     <string name="proposal_issue_add_plain_water_for_sodium">Ajoute de l\'eau plate à tes favoris pour mieux ajuster le sodium.</string>
+    <!-- Nom du contenant de boisson d'un sport (ticket 085-d2 : sélecteur « Vélo · bidon / Course · flasque ») -->
+    <string name="container_bottle_name">bidon</string>
+    <string name="container_flask_name">flasque</string>
 </resources>

@@ -11,6 +11,7 @@ import app.fuel.engine.multisport.MultisportFixtures.alone
 import app.fuel.engine.multisport.MultisportFixtures.preset
 import app.fuel.engine.multisport.MultisportFixtures.run
 import app.fuel.engine.multisport.MultisportFixtures.success
+import app.fuel.engine.multisport.MultisportFixtures.withShare
 import app.fuel.engine.session.Athlete
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -39,8 +40,9 @@ class MultisportRunCapTest {
             assertEquals(60.0, result.run.softCap(), delta, p.name)
             assertEquals(listOf(CarbAdjustment.RUN_CAP), result.run.adjustments, p.name)
             assertEquals(alone.carbs.values.targetGramsPerHour, result.run.baseCarbsGramsPerHour, delta, p.name)
-            // Eau et sodium de la course : ceux de la course seule.
-            assertEquals(alone.hydration.values, result.run.result.hydration.values, p.name)
+            // Eau et sodium de la course : ceux de la course seule avec sa part de la marge du triathlon (ticket 124).
+            val shared = withShare(run(p.run, athlete = untrained), result.sharedFluidDeficit.runMl)
+            assertEquals(shared.hydration.values, result.run.result.hydration.values, p.name)
         }
     }
 

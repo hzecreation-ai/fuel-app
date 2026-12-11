@@ -106,6 +106,24 @@ object GoldenFamilies {
             TRI_RUN_CAP,
             TRI_INVALID
         )
+
+    /**
+     * Familles des séances simples du corpus v11 (ticket 123) : celles du v10, à l'identique (séances simples
+     * inchangées).
+     */
+    val ALL_V11: List<String> = ALL_V10
+
+    /** Triathlon (ticket 123) : perte de poids attendue cumulée, `multisport.jsonl` du corpus v11. */
+    const val TRI_CUMULATIVE_LOSS = "tri-cumulative-loss"
+
+    /** Familles de `multisport.jsonl` du corpus v11 : celles du v10 (mêmes cas, même ordre), puis la perte cumulée. */
+    val MULTISPORT_V11: List<String> = MULTISPORT + TRI_CUMULATIVE_LOSS
+
+    /** Familles des séances simples du corpus v12 (ticket 124) : celles du v11, à l'identique. */
+    val ALL_V12: List<String> = ALL_V11
+
+    /** Familles de `multisport.jsonl` du corpus v12 (ticket 124) : celles du v11 (mêmes cas, même ordre). */
+    val MULTISPORT_V12: List<String> = MULTISPORT_V11
 }
 
 /**
@@ -153,7 +171,8 @@ data class GoldenLine(val case: GoldenCase, val expected: JsonObject)
 /**
  * Jeux de paramètres : `DEFAULT` (moteur actuel), paramètres enregistrés v1 à v7 (copiés de l'historique Git, dossier
  * `engine-v7`), v8 (`engine-v8/parameters-v8.json`, produit au ticket 119 sur la base, avant le moteur v9) et v9
- * (`engine-v9/parameters-v9.json`, produit au ticket 085-c sur la base, avant le moteur v10).
+ * (`engine-v9/parameters-v9.json`, produit au ticket 085-c sur la base, avant le moteur v10) et v11
+ * (`engine-v11/parameters-v11.json`, produit au ticket 124 avant le paramètre `multisport.runMaxWaterMlPerHour`).
  */
 object GoldenParameters {
     const val DEFAULT = "DEFAULT"
@@ -176,6 +195,12 @@ object GoldenParameters {
      */
     const val V9 = "v9"
 
+    /**
+     * Paramètres du moteur v11 (ticket 124, même méthode que [V8] et [V9]) : produits sur la base avant le nouveau
+     * paramètre `multisport.runMaxWaterMlPerHour` ; rejeu des cas `DEFAULT` du corpus v11 depuis la v12.
+     */
+    const val V11 = "v11"
+
     /** Toutes les versions dont les paramètres enregistrés sont figés : [VERSIONS], 8 et 9. */
     val SAVED_VERSIONS: List<Int> = VERSIONS + 8 + 9
 
@@ -184,6 +209,7 @@ object GoldenParameters {
         DEFAULT -> null
         V8 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V8)
         V9 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V9)
+        V11 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V11)
         else -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR)
     }
 
@@ -215,7 +241,13 @@ object GoldenResources {
     /** Corpus v10 (ticket 085-c) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
     const val DIR_V10 = "golden/engine-v10"
 
-    /** Cas du triathlon du corpus v10. */
+    /** Corpus v11 (ticket 123) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
+    const val DIR_V11 = "golden/engine-v11"
+
+    /** Corpus v12 (ticket 124) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
+    const val DIR_V12 = "golden/engine-v12"
+
+    /** Cas du triathlon des corpus v10 et v11. */
     const val MULTISPORT_CASES = "multisport.jsonl"
     const val CASES = "cases.jsonl"
 

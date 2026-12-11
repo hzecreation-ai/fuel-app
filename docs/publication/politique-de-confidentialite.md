@@ -12,9 +12,9 @@
 
 # Politique de confidentialité — Kerozen
 
-**Dernière mise à jour : 4 décembre 2026**
+**Dernière mise à jour : 10 décembre 2026**
 
-Kerozen est une appli Android qui t'aide à planifier ce que tu bois et manges pendant tes séances d'endurance (vélo, course à pied, trail) et te le rappelle pendant l'effort.
+Kerozen est une appli Android qui t'aide à planifier ce que tu bois et manges pendant tes séances d'endurance (vélo, course à pied, trail, natation) et te le rappelle pendant l'effort.
 
 **En bref**
 - **Pas de compte, pas de serveur Kerozen, pas de publicité, pas de mesure d'audience, pas de traceur.**

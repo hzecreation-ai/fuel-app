@@ -21,6 +21,7 @@ import app.fuel.engine.multisport.MultisportFixtures.run
 import app.fuel.engine.multisport.MultisportFixtures.success
 import app.fuel.engine.multisport.MultisportFixtures.swim
 import app.fuel.engine.multisport.MultisportFixtures.triathlon
+import app.fuel.engine.multisport.MultisportFixtures.withShare
 import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.session.AfterAdvice
 import app.fuel.engine.session.Athlete
@@ -63,7 +64,7 @@ class MultisportEngineTest {
     }
 
     @Test
-    fun `without catch-up nor short format, bike and run are exactly the simple sessions`() {
+    fun `without catch-up nor short format, bike and run are the simple sessions with their water share`() {
         // Natation très facile de 10 min : besoin théorique nul, donc aucun rattrapage ; total > 150 min.
         // Intestin entraîné : plafond de la course du triathlon à 90 g/h, sans effet ici (plafond de la course ≤ 90).
         val input = triathlon(
@@ -77,8 +78,13 @@ class MultisportEngineTest {
         )
         val result = success(input)
         assertEquals(0.0, result.catchUp.deficitGrams)
-        assertEquals(alone(input.bike), result.bike.result)
-        assertEquals(alone(input.run), result.run.result)
+        // Ticket 124 (moteur v12) : seule l'eau change, par la part de la marge du triathlon ; les glucides sont ceux
+        // de la séance simple.
+        val margin = result.sharedFluidDeficit
+        assertEquals(withShare(input.bike, margin.bikeMl), result.bike.result)
+        assertEquals(withShare(input.run, margin.runMl), result.run.result)
+        assertEquals(alone(input.bike).carbs, result.bike.result.carbs)
+        assertEquals(alone(input.run).carbs, result.run.result.carbs)
         assertEquals(emptyList<CarbAdjustment>(), result.bike.adjustments)
         assertEquals(emptyList<CarbAdjustment>(), result.run.adjustments)
     }
@@ -92,7 +98,7 @@ class MultisportEngineTest {
         )
         val result = success(preset(HALF))
         assertEquals(listOf(MultisportLeg.SWIM, MultisportLeg.BIKE, MultisportLeg.RUN), result.segments.map { it.leg })
-        assertEquals(10, result.engineVersion)
+        assertEquals(12, result.engineVersion)
         assertEquals(EngineParameters.DEFAULT, result.parameters)
     }
 
@@ -159,8 +165,10 @@ class MultisportEngineTest {
         for (p in PRESETS) {
             val input = preset(p)
             val result = success(input)
-            assertEquals(alone(input.bike).hydration, result.bike.result.hydration, p.name)
-            assertEquals(alone(input.run).hydration, result.run.result.hydration, p.name)
+            // Ticket 124 : chaque segment avec sa part de la marge, rien de l'eau de la natation (nulle) reporté.
+            val margin = result.sharedFluidDeficit
+            assertEquals(withShare(input.bike, margin.bikeMl).hydration, result.bike.result.hydration, p.name)
+            assertEquals(withShare(input.run, margin.runMl).hydration, result.run.result.hydration, p.name)
         }
     }
 
@@ -229,7 +237,8 @@ class MultisportEngineTest {
             )
         val result = success(input)
         assertTrue(result.catchUp.droppedGrams > 0.0)
-        assertEquals(alone(input.run), result.run.result)
+        assertEquals(withShare(input.run, result.sharedFluidDeficit.runMl), result.run.result)
+        assertEquals(alone(input.run).carbs, result.run.result.carbs)
         assertEquals(EngineParameters.DEFAULT.scheduleFor(Sport.RUNNING), result.run.schedule)
     }
 
@@ -241,8 +250,15 @@ class MultisportEngineTest {
         assertEquals(3.0, with.t2Minutes)
         assertEquals(without.totalDurationMinutes + 8.0, with.totalDurationMinutes, delta)
         assertEquals(without.totals.carbsGrams, with.totals.carbsGrams, delta)
-        assertEquals(without.totals.waterMl, with.totals.waterMl, delta)
-        assertEquals(without.totals.sodiumMg, with.totals.sodiumMg, delta)
+        // Ticket 124 : sans boisson, mais leur perte entame la marge du triathlon, d'où un peu plus d'eau prévue.
+        assertEquals(0.0, without.sharedFluidDeficit.transitionsMl)
+        assertEquals(
+            with.expectedBodyMassLoss.t1Ml + with.expectedBodyMassLoss.t2Ml,
+            with.sharedFluidDeficit.transitionsMl,
+            delta
+        )
+        assertTrue(with.totals.waterMl > without.totals.waterMl)
+        assertTrue(with.totals.sodiumMg > without.totals.sodiumMg)
     }
 
     @Test

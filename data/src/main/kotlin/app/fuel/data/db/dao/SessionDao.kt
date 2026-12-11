@@ -8,12 +8,14 @@ import androidx.room.Update
 import androidx.room.Upsert
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SegmentSchedule
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Stock
@@ -60,19 +62,31 @@ abstract class SessionDao {
     /**
      * Historique (HIS-3 CA1, ticket 016), plus récentes d'abord : séances terminées ou interrompues, et séances prévues
      * dont l'heure de fin prévue est passée sans démarrage (à enregistrer a posteriori, HIS-1 CA1). [sport] `null` =
-     * tous ; période sur le départ réel, sinon prévu (`>= fromMs`) ; [nowMs] = heure courante.
+     * tous ; [format] `null` = tous (ticket 085-f : `SINGLE` pour un sport, un triathlon n'apparaît pas sous « Vélo »,
+     * `MULTISPORT` pour « Triathlon ») ; période sur le départ réel, sinon prévu (`>= fromMs`) ; [nowMs] = heure
+     * courante.
      */
     @Transaction
     @Query(
         """
         SELECT * FROM session
-        WHERE (:sport IS NULL OR sport = :sport) AND COALESCE(startedAt, plannedStartAt) >= :fromMs
+        WHERE (:sport IS NULL OR sport = :sport) AND (:format IS NULL OR format = :format)
+        AND COALESCE(startedAt, plannedStartAt) >= :fromMs
         AND (status IN ('DONE', 'ABANDONED')
              OR (status IN ('DRAFT', 'PLANNED') AND plannedStartAt + durationMin * 60000 <= :nowMs))
         ORDER BY COALESCE(startedAt, plannedStartAt) DESC, id DESC
         """
     )
-    abstract fun observeHistory(sport: Sport?, fromMs: Long, nowMs: Long): Flow<List<SessionDetails>>
+    abstract fun observeHistory(
+        sport: Sport?,
+        fromMs: Long,
+        nowMs: Long,
+        format: SessionFormat?
+    ): Flow<List<SessionDetails>>
+
+    /** Au moins une séance triathlon enregistrée (option « Triathlon » du filtre de l'historique, ticket 085-f). */
+    @Query("SELECT EXISTS(SELECT 1 FROM session WHERE format = 'MULTISPORT')")
+    abstract fun observeHasMultisport(): Flow<Boolean>
 
     /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
     @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
@@ -314,6 +328,10 @@ abstract class SessionDao {
     ): SessionUpdateResult {
         val existing = getSession(sessionId) ?: return SessionUpdateResult.NOT_FOUND
         if (existing.status !in EDITABLE_SESSION_STATUSES) return SessionUpdateResult.NOT_EDITABLE
+        // Ticket 085-d1 : jamais de changement de forme (séance simple <-> triathlon), revue QA du 085-b (remarque 3).
+        require(snapshot.format == existing.format) {
+            "changement de forme refusé : ${existing.format} -> ${snapshot.format}"
+        }
         updateSession(
             snapshot.copy(
                 id = existing.id,
@@ -404,7 +422,8 @@ abstract class SessionDao {
      *   (« séance non démarrée ») ; intervalle et rythme d'hydratation, figés au démarrage, sont conservés ;
      * - toutes ses prises redeviennent `PENDING` (notification, « Pris », « Sauté », « Manquée » effacés) ; le stock
      *   retiré par une prise « Pris » est rendu ([syncStock], ticket 049) ;
-     * - le plan (éléments) et les horaires des prises ne changent pas ; aucune entrée d'historique n'est créée.
+     * - le plan (éléments) et les horaires des prises ne changent pas ; aucune entrée d'historique n'est créée ;
+     * - triathlon (ticket 085-e) : l'heure de début de chaque segment est effacée (aucun segment confirmé).
      *
      * `false` si la séance n'existe pas ou n'est ni en cours ni en pause (rien n'est modifié).
      */
@@ -412,6 +431,7 @@ abstract class SessionDao {
     open suspend fun cancelStart(sessionId: Long): Boolean {
         val existing = getSession(sessionId) ?: return false
         if (existing.status != SessionStatus.RUNNING && existing.status != SessionStatus.PAUSED) return false
+        clearSegmentStarts(sessionId)
         updateSession(
             existing.copy(
                 status = SessionStatus.PLANNED,
@@ -452,6 +472,136 @@ abstract class SessionDao {
     /** Comme [getSegments], observé. */
     @Query("SELECT * FROM session_segment WHERE sessionId = :sessionId ORDER BY position")
     abstract fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>>
+
+    @Query("DELETE FROM session_segment WHERE sessionId = :sessionId")
+    protected abstract suspend fun deleteSegmentsOf(sessionId: Long)
+
+    /**
+     * « Mettre à jour » un triathlon (ticket 085-d1, revue de l'architecte du 085-d § 7), **dans une même transaction** :
+     * instantané du calcul remplacé comme [updateCalculation] (plan gardé, prises `PENDING` supprimées si
+     * [resetSchedule]) et les segments remplacés par [segments]. Séance absente, plus modifiable, ou pas un triathlon :
+     * rien n'est écrit. Ticket 085-d3 : l'intervalle et le rythme choisis pour chaque segment sont gardés (lus dans le
+     * segment enregistré à la même position), comme [updateCalculation] garde ceux d'une séance simple.
+     */
+    @Transaction
+    open suspend fun updateMultisportCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        resetSchedule: Boolean
+    ): SessionUpdateResult {
+        val result = updateCalculation(sessionId, snapshot, resetSchedule)
+        if (result != SessionUpdateResult.UPDATED) return result
+        val previous = getSegments(sessionId).associateBy { it.position }
+        deleteSegmentsOf(sessionId)
+        insertSegments(
+            segments.map { segment ->
+                val kept = previous[segment.position]?.takeIf { it.sport == segment.sport }
+                segment.copy(
+                    id = 0,
+                    sessionId = sessionId,
+                    intakeIntervalMin = kept?.intakeIntervalMin,
+                    hydrationRhythmMin = kept?.hydrationRhythmMin
+                )
+            }
+        )
+        return result
+    }
+
+    // --- Séance en cours d'un triathlon (ticket 085-e, ADR 014 § 4) ---
+
+    /** Pose l'heure de début (epoch ms, `null` : non confirmé) du segment [position] ; nombre de lignes modifiées. */
+    @Query("UPDATE session_segment SET startedAt = :startedAt WHERE sessionId = :sessionId AND position = :position")
+    abstract suspend fun setSegmentStartedAt(sessionId: Long, position: Int, startedAt: Long?): Int
+
+    /**
+     * Décale de [byMs] l'heure de début de chaque segment déjà confirmé (reprise après une pause : même convention que
+     * l'heure prévue des prises, `startedAt + pausedTotalMs + décalage`).
+     */
+    @Query(
+        "UPDATE session_segment SET startedAt = startedAt + :byMs WHERE sessionId = :sessionId AND startedAt IS NOT NULL"
+    )
+    abstract suspend fun shiftSegmentStarts(sessionId: Long, byMs: Long): Int
+
+    /**
+     * Reprise d'un triathlon après une pause (ticket 085-e, défaut D2 de la QA), en une transaction : la séance reprise
+     * ([session], `pausedTotalMs` augmenté de la pause) et les débuts de segment confirmés décalés de [pauseMs].
+     */
+    @Transaction
+    open suspend fun resumeTriathlon(session: SessionEntity, pauseMs: Long) {
+        updateSession(session)
+        if (pauseMs != 0L) shiftSegmentStarts(session.id, pauseMs)
+    }
+
+    /**
+     * Fin d'un triathlon (ticket 085-e, défauts D2 et D3 de la QA), en une transaction : débuts de segment confirmés
+     * décalés de la pause finale [finalPauseMs] (arrêt en pause), prises [missedIntakeIds] encore en attente ou
+     * notifiées passées `MISSED` (les autres prises restent telles quelles, BUG-208), puis la séance terminée
+     * ([session]).
+     */
+    @Transaction
+    open suspend fun finishTriathlon(session: SessionEntity, finalPauseMs: Long, missedIntakeIds: List<Long>) {
+        if (finalPauseMs != 0L) shiftSegmentStarts(session.id, finalPauseMs)
+        if (missedIntakeIds.isNotEmpty()) markIntakesMissed(session.id, missedIntakeIds)
+        updateSession(session)
+    }
+
+    /** Comme [markMissed], limité aux prises [intakeIds] de la séance. */
+    @Query(
+        "UPDATE scheduled_intake SET status = 'MISSED' WHERE sessionId = :sessionId AND id IN (:intakeIds) " +
+            "AND status IN ('PENDING', 'FIRED')"
+    )
+    abstract suspend fun markIntakesMissed(sessionId: Long, intakeIds: List<Long>): Int
+
+    /** Efface l'heure de début de tous les segments de la séance (aucun segment confirmé). */
+    @Query("UPDATE session_segment SET startedAt = NULL WHERE sessionId = :sessionId")
+    abstract suspend fun clearSegmentStarts(sessionId: Long): Int
+
+    /**
+     * Réglages des rappels figés au démarrage d'un triathlon (ticket 085-e, comme I1 du ticket 015 pour une séance
+     * simple) : intervalle et rythme effectifs de chaque segment ([schedules] : position → réglages), en une transaction.
+     */
+    @Transaction
+    open suspend fun freezeSegmentSchedules(sessionId: Long, schedules: Map<Int, SegmentSchedule>) {
+        schedules.forEach { (position, settings) ->
+            updateSegmentSchedule(sessionId, position, settings.intakeIntervalMin, settings.hydrationRhythmMin)
+        }
+    }
+
+    @Query(
+        "UPDATE session_segment SET intakeIntervalMin = :intervalMinutes, hydrationRhythmMin = :rhythmMinutes " +
+            "WHERE sessionId = :sessionId AND position = :position"
+    )
+    protected abstract suspend fun updateSegmentSchedule(
+        sessionId: Long,
+        position: Int,
+        intervalMinutes: Int?,
+        rhythmMinutes: Int?
+    ): Int
+
+    /**
+     * Horaires d'un triathlon (ticket 085-d3, revue de l'architecte du 085-d § 6), **dans une même transaction** : comme
+     * [replaceSchedule], mais l'intervalle et le rythme de chaque segment vont dans son segment ([segmentSchedules] :
+     * position → réglages) ; ceux de la séance restent `null`. Seulement pour une séance `MULTISPORT` encore
+     * `DRAFT`/`PLANNED` (BUG-052) ; `false` sinon, rien n'est écrit.
+     */
+    @Transaction
+    open suspend fun replaceMultisportSchedule(
+        sessionId: Long,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>,
+        segmentSchedules: Map<Int, SegmentSchedule>
+    ): Boolean {
+        val session = getSession(sessionId) ?: return false
+        if (session.status !in EDITABLE_SESSION_STATUSES || session.format != SessionFormat.MULTISPORT) return false
+        replacePlan(sessionId, items, intakes)
+        updateIntakeInterval(sessionId, null)
+        updateHydrationRhythm(sessionId, null)
+        segmentSchedules.forEach { (position, settings) ->
+            updateSegmentSchedule(sessionId, position, settings.intakeIntervalMin, settings.hydrationRhythmMin)
+        }
+        return true
+    }
 
     /**
      * Crée une séance multisport avec ses segments, ses éléments et son échéancier, **dans une même transaction** ;

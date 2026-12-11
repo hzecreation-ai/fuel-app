@@ -3,14 +3,17 @@ package app.fuel.feature.live
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.SessionCapabilities
 import app.fuel.reminders.LiveReminders
 import app.fuel.reminders.LiveSessionActions
+import app.fuel.reminders.SegmentTimeline
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
@@ -36,6 +39,7 @@ data class LiveDecision(val intakeId: Long, val status: IntakeStatus, val previo
  * @param backgroundErrors gestionnaire commun des erreurs de fond (`AppContainer.backgroundErrors`, ADR 007).
  * @param degraded vrai si les rappels risquent d'être en retard (autorisation d'alarme exacte ou notifications
  * refusées) ; relu à chaque chargement.
+ * @param clock heure murale (ms) : celle de l'écran (`AppContainer.clock`), pour la prise courante d'un triathlon.
  */
 class LiveSessionViewModel(
     private val sessionId: Long,
@@ -43,12 +47,15 @@ class LiveSessionViewModel(
     profileRepository: ProfileRepository,
     private val actions: LiveSessionActions,
     private val backgroundErrors: CoroutineExceptionHandler,
-    private val degraded: () -> Boolean = { false }
+    private val degraded: () -> Boolean = { false },
+    private val clock: () -> Long
 ) : ViewModel() {
     val state: StateFlow<LiveSessionUi> = combine(
         sessionRepository.details(sessionId),
-        profileRepository.profile
-    ) { details, profile -> uiOf(details, profile) }
+        profileRepository.profile,
+        // Ticket 085-e : segments d'un triathlon (heure de début posée par le bouton) ; vide pour une séance simple.
+        sessionRepository.observeSegments(sessionId)
+    ) { details, profile, segments -> uiOf(details, profile, segments) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LiveSessionUi())
 
     private val _decision = MutableStateFlow<LiveDecision?>(null)
@@ -56,11 +63,33 @@ class LiveSessionViewModel(
     /** Message « Prise notée — Annuler » à afficher, puis consommé par [onDecisionShown]. */
     val decision: StateFlow<LiveDecision?> = _decision.asStateFlow()
 
-    private fun uiOf(details: SessionDetails?, profile: UserProfile): LiveSessionUi {
-        if (details == null) return LiveSessionUi(loading = false, notFound = true)
+    private fun uiOf(
+        details: SessionDetails?,
+        profile: UserProfile,
+        segments: List<SessionSegmentEntity>
+    ): LiveSessionUi {
+        // Ticket 085-d1 : séance qui ne se démarre pas (triathlon à la saisie illisible, ticket 085-e) : introuvable.
+        if (details == null || !SessionCapabilities.canStart(details.session)) {
+            return LiveSessionUi(loading = false, notFound = true)
+        }
         val products = details.items.mapNotNull { item ->
             runCatching { item.id to ProductSnapshot.fromJson(item.productSnapshotJson) }.getOrNull()
         }.toMap()
+        val timeline = SegmentTimeline.of(details.session, segments)
+        if (timeline != null) {
+            // Ticket 085-e : triathlon ; prises à leur heure effective, pas de piste « boire en continu » de séance (une
+            // par segment, dans les rappels), intervalle du vélo (segment principal) pour la tolérance de la carte.
+            return LiveSessionUi(
+                loading = false,
+                session = details.session,
+                intakes = timeline.prescribed(details.orderedIntakes()),
+                products = products,
+                degraded = degraded(),
+                intervalMin = segments.firstOrNull { it.sport == details.session.sport }?.intakeIntervalMin
+                    ?: LiveReminders.intervalOf(details.session, profile),
+                timeline = timeline
+            )
+        }
         return LiveSessionUi(
             loading = false,
             session = details.session,
@@ -79,7 +108,8 @@ class LiveSessionViewModel(
     fun skipped() = decide(IntakeStatus.SKIPPED)
 
     private fun decide(status: IntakeStatus) {
-        val intake = state.value.current ?: return
+        // BUG-221 : prise courante à l'heure de l'appui (triathlon : jamais une prise d'un sport dépassé).
+        val intake = state.value.currentAt(clock()) ?: return
         viewModelScope.launch(action("live-decide")) {
             val previous = actions.decide(sessionId, intake.id, status) ?: return@launch
             _decision.value = LiveDecision(intake.id, status, previous, intake.label)
@@ -97,6 +127,14 @@ class LiveSessionViewModel(
 
     fun pause() {
         viewModelScope.launch(action("live-pause")) { actions.pause() }
+    }
+
+    /**
+     * Triathlon (ticket 085-e) : bouton qui nomme le sport qu'il démarre (« Je pars à vélo », « Je pars courir ») ; le
+     * contrôleur démarre le sport suivant celui en cours et recale les rappels restants. Aucune confirmation demandée.
+     */
+    fun startNextSegment() {
+        viewModelScope.launch(action("live-next-segment")) { actions.startNextSegment(sessionId) }
     }
 
     fun resume() {

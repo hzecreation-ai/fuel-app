@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.SessionFormat as StoredSessionFormat
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
@@ -11,6 +12,7 @@ import app.fuel.domain.EditUnavailable
 import app.fuel.domain.PrecomputedSession
 import app.fuel.domain.SaveSessionCalculation
 import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SavedTriathlonRecord
 import app.fuel.domain.SessionCalculator
 import app.fuel.domain.SessionEditing
 import app.fuel.domain.SessionForm
@@ -18,13 +20,18 @@ import app.fuel.domain.SessionForm.Companion.prefilled
 import app.fuel.domain.SessionOutcome
 import app.fuel.domain.SessionPrecalculator
 import app.fuel.domain.SessionPrefill
+import app.fuel.domain.TriathlonForm
+import app.fuel.domain.TriathlonLegForm
+import app.fuel.domain.TriathlonPreset
 import app.fuel.domain.blocksAveragePowerWatts
 import app.fuel.domain.editable
 import app.fuel.domain.needsInput
 import app.fuel.domain.savedIntervalsSessions
+import app.fuel.domain.storedMultisportRequestOrNull
 import app.fuel.domain.storedRequest
 import app.fuel.domain.toPrefill
 import app.fuel.engine.Sport
+import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.feature.home.UpcomingUi
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.network.intervals.PlannedWorkout
@@ -95,6 +102,9 @@ class NewSessionViewModel(
     private val weather =
         SessionWeatherController(weatherProvider, locationProvider, clock, viewModelScope, _state, ::persist)
 
+    /** Ticket 085-d1 : saisie, calcul et enregistrement d'un triathlon. */
+    private val triathlon = TriathlonController(_state, sessionRepository, clock, ::persist)
+
     /** Pas de choix Intervals.icu en modification d'une séance enregistrée (ticket 023). */
     private val intervalsList = if (editSessionId == null) {
         IntervalsListController(
@@ -141,6 +151,7 @@ class NewSessionViewModel(
         // Profil modifié pendant la saisie : garder un mode d'intensité disponible (FTP retirée, R13).
         val form = current.form.withSport(current.form.sport, profile.ftpW != null)
         _state.update { it.copy(profile = profile, form = form) }
+        triathlon.onProfile(profile.ftpW != null)
         persist()
     }
 
@@ -162,11 +173,21 @@ class NewSessionViewModel(
         val form = restored ?: SessionForm.initial(profile, now, clock.zone).let { initial ->
             prefill?.let { initial.prefilled(it, profile, now, clock.zone) } ?: initial
         }
+        val triathlonForm = savedState.get<String>(KEY_TRIATHLON)?.let(::decodeTriathlon)
         _state.update {
             it.copy(
                 profile = profile,
                 form = form,
                 savedRecord = record,
+                // Ticket 085-d1 : triathlon en cours de saisie restauré (saisie, référence, séance enregistrée).
+                triathlon = triathlonForm?.let { tri ->
+                    TriathlonUi(
+                        form = tri,
+                        pristine = savedState.get<String>(KEY_TRIATHLON_PRISTINE)?.let(::decodeTriathlon) ?: tri,
+                        savedRecord = savedState.get<String>(KEY_TRIATHLON_RECORD)?.let(::decodeTriathlonRecord)
+                    )
+                },
+                parkedTriathlon = savedState.get<String>(KEY_TRIATHLON_PARKED)?.let(::decodeTriathlon),
                 pristineForm = savedState.get<String>(KEY_PRISTINE)?.let(::decodeForm) ?: form,
                 openedOnResult = savedState.get<Boolean>(KEY_OPENED_ON_RESULT) == true,
                 autoCalculating = false,
@@ -182,7 +203,7 @@ class NewSessionViewModel(
         if (restored != null && step != null && step != SessionStep.FORM) {
             // Restauration après la mort du processus : recalcul silencieux du résultat affiché.
             calculate(silent = true)
-            if (_state.value.calculation != null) _state.update { it.copy(step = step) }
+            if (_state.value.hasResult) _state.update { it.copy(step = step) }
         }
         persist()
         if (restored == null) intervalsWorkout?.let(::openFromHome)
@@ -203,6 +224,11 @@ class NewSessionViewModel(
                 return@launch
             }
             val profile = _state.value.profile
+            // Ticket 085-d1 : un triathlon se rouvre en triathlon (saisie, distances des segments, même résultat).
+            if (session.format == StoredSessionFormat.MULTISPORT) {
+                loadTriathlonForEdit(session)
+                return@launch
+            }
             val form = SessionEditing.formOf(session, profile.ftpW != null, clock.instant(), clock.zone)
             val record = SavedSessionRecord(session.id, session.storedRequest(), session.plannedStartAt)
             _state.update {
@@ -216,6 +242,45 @@ class NewSessionViewModel(
             persist()
         }
     }
+
+    /**
+     * Ticket 085-d1 : triathlon enregistré rouvert (modification, « Voir les conseils ») : même saisie (distances lues
+     * dans `session_segment`) et résultat **recalculé** ; la séance enregistrée devient la référence (« Séance
+     * enregistrée » tant que rien ne change). Saisie illisible : lecture seule.
+     */
+    private suspend fun loadTriathlonForEdit(session: app.fuel.data.db.entity.SessionEntity) {
+        val request = session.storedMultisportRequestOrNull()
+        if (request == null) {
+            _state.update { it.copy(edit = it.edit.copy(loading = false, unavailable = EditUnavailable.READ_ONLY)) }
+            return
+        }
+        val segments = sessionRepository.segments(session.id)
+        val (host, tri) =
+            TriathlonController.formsOf(session, request, segments, _state.value.hasFtp, clock)
+        _state.update {
+            it.copy(
+                form = host,
+                pristineForm = host,
+                triathlon = TriathlonUi(
+                    form = tri,
+                    pristine = tri,
+                    savedRecord = TriathlonController.recordOf(session, request, tri)
+                ),
+                edit = it.edit.copy(loading = false)
+            )
+        }
+        if (editOpensResult) {
+            calculate(silent = false)
+            _state.update { it.copy(openedOnResult = it.step == SessionStep.RESULT) }
+        }
+        persist()
+    }
+
+    private fun decodeTriathlon(json: String): TriathlonForm? =
+        runCatching { PersistenceJson.decodeFromString(TriathlonForm.serializer(), json) }.getOrNull()
+
+    private fun decodeTriathlonRecord(json: String): SavedTriathlonRecord? =
+        runCatching { PersistenceJson.decodeFromString(SavedTriathlonRecord.serializer(), json) }.getOrNull()
 
     /**
      * Ticket 022 : séance de l'accueil. Données complètes ⇒ météo si la position est déjà autorisée, puis calcul et
@@ -303,6 +368,14 @@ class NewSessionViewModel(
         savedState[KEY_RECORD] = state.savedRecord?.let {
             PersistenceJson.encodeToString(SavedSessionRecord.serializer(), it)
         }
+        val tri = state.triathlon
+        savedState[KEY_TRIATHLON] = tri?.form?.let { PersistenceJson.encodeToString(TriathlonForm.serializer(), it) }
+        savedState[KEY_TRIATHLON_PRISTINE] =
+            tri?.pristine?.let { PersistenceJson.encodeToString(TriathlonForm.serializer(), it) }
+        savedState[KEY_TRIATHLON_RECORD] =
+            tri?.savedRecord?.let { PersistenceJson.encodeToString(SavedTriathlonRecord.serializer(), it) }
+        savedState[KEY_TRIATHLON_PARKED] =
+            state.parkedTriathlon?.let { PersistenceJson.encodeToString(TriathlonForm.serializer(), it) }
         savedState[KEY_SCHEDULE_RESET] = state.edit.scheduleReset
         savedState[KEY_CONFIRM_RESET] = state.edit.confirmScheduleReset
         savedState[KEY_CONFIRM_DELETE] = state.edit.confirmDelete
@@ -319,7 +392,42 @@ class NewSessionViewModel(
         weather.refreshOutdated()
     }
 
-    fun selectSport(sport: Sport) = edit { it.withSport(sport, _state.value.hasFtp) }
+    /**
+     * Choix d'un sport. Triathlon en cours de saisie (ticket 085-d1) : on revient à une séance simple, sauf en
+     * modification ou une fois le triathlon enregistré (jamais de changement de forme, maquette § 1.1).
+     */
+    fun selectSport(sport: Sport) {
+        if (!triathlon.leave()) return
+        edit { it.withSport(sport, _state.value.hasFtp) }
+    }
+
+    // -----------------------------------------------------------------------------------------------------
+    // Triathlon (ticket 085-d1) : [TriathlonController], ouvert par la tuile « Triathlon » (ticket 085-d4).
+    // -----------------------------------------------------------------------------------------------------
+
+    /** Passe en triathlon ; `false` en modification ou si une séance simple est déjà enregistrée depuis ce parcours. */
+    fun selectTriathlon(): Boolean = triathlon.enter()
+
+    /** Format S, M, L, XXL (`null` = « Libre ») ; confirmation si la saisie a été modifiée. */
+    fun chooseTriathlonFormat(preset: TriathlonPreset?) = triathlon.chooseFormat(preset)
+
+    fun confirmTriathlonReplace() = triathlon.confirmReplace()
+
+    fun dismissTriathlonReplace() = triathlon.dismissReplace()
+
+    /** Ouvre ou referme un segment (un seul ouvert à la fois). */
+    fun toggleTriathlonLeg(leg: MultisportLeg) = triathlon.toggleLeg(leg)
+
+    fun editTriathlonLeg(leg: MultisportLeg, transform: (TriathlonLegForm) -> TriathlonLegForm) {
+        triathlon.editLeg(leg, transform)
+        weather.refreshOutdated()
+    }
+
+    /** Durée de T1 ou T2 (1 à 30 min). */
+    fun setTriathlonTransition(leg: MultisportLeg, minutes: Int) {
+        triathlon.setTransition(leg, minutes)
+        weather.refreshOutdated()
+    }
 
     /**
      * Calcule ; passe au résultat si la saisie est valide, sinon affiche les erreurs et désigne le premier champ.
@@ -366,6 +474,11 @@ class NewSessionViewModel(
 
     private fun calculate(silent: Boolean) {
         val state = _state.value
+        if (state.triathlon != null) {
+            // Passage au résultat : plus de relance météo qui changerait le formulaire en arrière-plan (BUG-046).
+            triathlon.calculate(silent) { if (!silent) weather.cancelRefresh() }
+            return
+        }
         val form = state.form ?: return
         val request = form.toRequest(state.profile)
         val outcome = request?.let(calculator::calculate)
@@ -402,7 +515,7 @@ class NewSessionViewModel(
     }
 
     fun showDetail() {
-        _state.update { if (it.calculation != null) it.copy(step = SessionStep.DETAIL) else it }
+        _state.update { if (it.hasResult) it.copy(step = SessionStep.DETAIL) else it }
         persist()
     }
 
@@ -445,6 +558,10 @@ class NewSessionViewModel(
 
     private fun save(confirmed: Boolean) {
         val state = _state.value
+        if (state.triathlon != null) {
+            viewModelScope.launch { triathlon.save(confirmed) }
+            return
+        }
         val calculation = state.calculation ?: return
         val form = state.form ?: return
         val start = state.calculationStartAtMillis ?: return
@@ -486,7 +603,7 @@ class NewSessionViewModel(
 
     /** « Supprimer la séance » : demande confirmation ; seulement pour une séance enregistrée. */
     fun requestDelete() {
-        if (_state.value.savedRecord == null || _state.value.calculating) return
+        if (_state.value.savedSessionId == null || _state.value.calculating) return
         _state.update { it.copy(edit = it.edit.copy(confirmDelete = true)) }
         persist()
     }
@@ -498,7 +615,7 @@ class NewSessionViewModel(
 
     /** Confirmation : supprime la séance si elle est encore prévue ; sinon (démarrée) lecture seule. */
     fun confirmDelete() {
-        val id = _state.value.savedRecord?.id ?: return
+        val id = _state.value.savedSessionId ?: return
         if (_state.value.edit.deleting) return
         _state.update { it.copy(edit = it.edit.copy(confirmDelete = false, deleting = true)) }
         viewModelScope.launch {
@@ -607,6 +724,10 @@ class NewSessionViewModel(
         const val KEY_SCHEDULE_RESET = "new_session_schedule_reset"
         const val KEY_CONFIRM_RESET = "new_session_confirm_schedule_reset"
         const val KEY_CONFIRM_DELETE = "new_session_confirm_delete"
+        const val KEY_TRIATHLON = "new_session_triathlon"
+        const val KEY_TRIATHLON_PRISTINE = "new_session_triathlon_pristine"
+        const val KEY_TRIATHLON_RECORD = "new_session_triathlon_record"
+        const val KEY_TRIATHLON_PARKED = "new_session_triathlon_parked"
     }
 }
 

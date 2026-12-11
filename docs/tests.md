@@ -4941,3 +4941,368 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085c-41 | `MULTISPORT_INCONSISTENT` déclaré inatteignable sans affaiblir | lecture de `GoldenCorpusChecks.uncovered` | OK : un code déclaré impossible mais présent fait toujours échouer |
 | Q-085c-42 | Contre-épreuve : `CAPPED_AT_SOFT_CAP` jamais ajouté | mutation puis `git checkout` | rouge : 3 tests `MultisportSegmentConsistencyTest`, corpus triathlon ; annulée |
 | Q-085c-43 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 563 (201), data 218 (1), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts |
+
+## 137. Site Kerozen : natation (ticket 121) — revue + QA
+### 137.1 Cas de test (site statique, sans test automatique)
+| # | Cas | Méthode | Résultat (10/12/2026, `7daf6e7`) |
+|---|---|---|---|
+| 1 | Bloc natation = paragraphe NATATION de `store-fiche.md` | script Node, comparaison après normalisation des espaces insécables | identique (4 puces) |
+| 2 | Aucun chiffre de dose, aucun mot « triathlon » | `grep -i "triathl\|multisport" site/` ; relecture du bloc | 0 ; seul « 1 h 30 » |
+| 3 | Ni JS, ni cookie, ni ressource tierce | `grep` `<script`, `on*=`, `javascript:`, `@import`, `url(`, `https?://` | aucun ; liens sortants seulement |
+| 4 | Images à toutes les tailles du `srcset`, dimensions = `width`/`height` | `ffprobe` sur `capture-8-*`, `capture-natation-*` | 480 × 944, 720 × 1416, 960 × 1888 |
+| 5 | HTML : balises équilibrées, `id` uniques, ancres et `aria-labelledby` résolus, `alt` partout, fichiers référencés présents | script Node | OK (5 pages) |
+| 6 | Contrastes AA des éléments du bloc | calcul WCAG | ≥ 7,90:1 (texte), 12,04:1 (icône) |
+| 7 | `confidentialite.html` = partie 1 de la politique | diff mot à mot | identique |
+| 8 | Phrase de l’aide « aucun rappel pendant la nage » vraie dans l’appli | lecture de `LiveReminders`, `LiveSessionService`, `StartSession` | vraie |
+| 9 | Rendus 390 / 1280 px | lecture des PNG `rendus/121-*` | conformes |
+| 10 | Lisibilité à 200 % (360 px) | mesure du développeur (`scrollWidth` = 360) | accepté, non refait par la QA |
+
+### 137.2 Non vérifié / points ouverts
+- Rendu réel sur Cloudflare Pages (cache `?v=2`, en-têtes) : après fusion, avec l’accord du porteur.
+- Politique de confidentialité sans la natation (écart 1 du ticket) : ticket à ouvrir sur la source.
+
+## 138. Publication fiable du site Kerozen (ticket 122) — revue + QA
+### 138.1 Cas de test (`scripts/verify-site.sh`, workflow « Site publié »)
+| # | Cas | Méthode | Résultat (10/12/2026) |
+|---|---|---|---|
+| 1 | Site en ligne identique à `site/` | `MAX_WAIT_SECONDS=0 scripts/verify-site.sh` | vert, 47 fichiers, code 0 |
+| 2 | Fichier modifié localement, attente courte | ligne ajoutée à `site/aide.html`, `MAX_WAIT_SECONDS=15` | échec, écart listé, marche à suivre, code 1 |
+| 3 | Réessais | `MAX_WAIT_SECONDS=20 RETRY_SECONDS=3` | 2 essais puis échec, code 1 |
+| 4 | Nom avec espace et accent, absent en ligne | `site/été 122.txt` (`git add -N`) | URL encodée `%C3%A9t%C3%A9%20122.txt`, « HTTP 404, attendu 200 » |
+| 5 | Site injoignable (hors-ligne) | `SITE_URL` en `.invalid` | 47 écarts « HTTP 000 », code 1 |
+| 6 | `404.html` | servi sur une adresse inconnue, statut 404 attendu | couvert par le cas 1 |
+| 7 | Syntaxe | `bash -n` ; YAML (`yaml` 2 de Node) | OK |
+| 8 | Sécurité du workflow | lecture ; `git ls-remote` du SHA de `actions/checkout` | `contents: read`, aucun secret, SHA = tag v7.0.1, `persist-credentials: false` |
+
+### 138.2 Non vérifié
+- Vert sur un vrai push `develop` touchant `site/` (CA2, CA4) et « skipped » sur un push hors `site/` (CA3) : après fusion.
+- shellcheck et actionlint : absents du poste.
+
+## 139. Triathlon : saisie, résultat, enregistrement (085-d1) — réalisation
+(Numéro 139 : les § 137 et § 138 sont pris par les tickets 121 et 122 sur `develop`.)
+### 139.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-01 | Formats S/M/L/XXL/Libre, préremplissage 085-a, intensités du PO, remplacement avec confirmation, transitions 1 à 30, un seul segment ouvert, total, distance bornée et jamais envoyée au moteur, natation ≤ 6 h | `TriathlonFormTest` | OK |
+| Q-085d1-02 | Erreurs situées : équivalence sur les 11 cas `tri-invalid` du corpus v10 et des saisies fabriquées ; erreur commune une seule fois | `TriathlonErrorsTest` | OK |
+| Q-085d1-03 | Résultat : affichage par segment, rattrapage, format court, plafond de la course (`TRI_RUN`, `TRI_RUN_TRAINED`, jamais `METHOD`), ≤ 75 min, surplus > 10 g, `TOTAL_CAP` (paramètres abaissés), collation « au plus tard 15 min », pas de `CAPPED_AT_SOFT_CAP` ni « séance courte » en bloc | `TriathlonResultModelTest` | OK |
+| Q-085d1-04 | ViewModel : calcul, enregistrement `MULTISPORT` + 5 segments, réouverture recalculée, modification transactionnelle avec confirmation, lecture seule si démarré, jamais triathlon ↔ simple, mort du processus, focus sur l'erreur | `TriathlonSessionViewModelTest` | OK |
+| Q-085d1-05 | Écrans (Robolectric) : pas de tuile Triathlon, formats ≥ 48 dp, ordre des segments, lignes ≥ 64 dp, compteurs 48 × 48 et bornes, natation sans champ d'eau, vélo avec FTP, erreurs et « À corriger », dialogue du PO, résultat M / S / XXL / ≤ 75 min, détail, libellé et icône | `TriathlonScreensTest` | OK |
+| Q-085d1-06 | Triathlon enregistré ouvert par ravito, horaires, séance en cours, carte accompagnateur, replanification, `LiveSessionController.start`, accueil ; `SessionTargets.of` refuse | `MultisportElsewhereTest` | OK |
+| Q-085d1-07 | `updateMultisportCalculation` : remplacement en place, plan gardé, `PENDING` supprimées, `NOT_EDITABLE` / `NOT_FOUND`, aucun changement de format, segments incohérents refusés avant écriture | `:data` `MultisportUpdateTest` | OK |
+| Q-085d1-08 | Aucun « Ironman » ni « 70.3 » dans les `strings*.xml` ; espaces insécables nombre-unité | `StringsBrandNamesTest`, `NumberUnitSpaceGuardTest` | OK |
+| Q-085d1-09 | Moteur et corpus inchangés : `cases.jsonl` `ef0fceb9…584a63a`, `multisport.jsonl` `65aed977…38165c` | `sha256sum`, `git diff` sur `engine/` vide | OK |
+| Q-085d1-10 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 636 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 139.2 Revue + QA (10/12/2026, qa) — verdict : vert
+Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc902`).
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-11 | 30 CA de la fiche, un par un, dans le code et les tests | lecture + tests nommés | OK (tableau de la fiche, section « Revue + QA ») |
+| Q-085d1-12 | Les 15 textes corrigés du PO (§ 3), mot pour mot | comparaison avec `strings_triathlon.xml` | OK (les 2 textes d'Horaires : 085-d3) |
+| Q-085d1-13 | Lecteurs d'une séance `MULTISPORT` : `SessionTargets.of`, `scheduleFor(session.sport)`, `storedRequest()`, `SessionEditing.formOf`, `SavedSessionIntakes.outlook`, `session.sport` affiché | `grep` sur `app/src/main` | gardés ou sans effet ; `require` de `SessionTargets.of` non atteignable (seul appelant gardé) ; restent **BUG-212** (accueil : « tu roules », icône vélo du calendrier) et **BUG-213** (historique : « Replanifier » → « Cette séance n'existe plus. »), latents |
+| Q-085d1-14 | Transaction `updateMultisportCalculation` | lecture (`@Transaction`, `require` de forme levé dans la transaction) + `MultisportUpdateTest` | OK |
+| Q-085d1-15 | Aucun « Ironman », « 70.3 », « Half » affiché ; aucune entrée vers le triathlon (`selectTriathlon` jamais appelé en production) | `grep` | OK |
+| Q-085d1-16 | Contre-épreuves (7 mutations) : distance envoyée, `require` retiré, `CAPPED_AT_SOFT_CAP` en bloc, XXL en Compétition, erreurs communes non situées, garde du ravito retirée, segments non supprimés | mutation puis `git checkout` | toutes rouges (1 à 3 tests chacune), annulées |
+| Q-085d1-17 | Moteur et corpus | `git diff -- engine/` vide, `sha256sum` | `multisport.jsonl` `65aed977…38165c`, `cases.jsonl` v10 `ef0fceb9…584a63a` |
+| Q-085d1-18 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 636 (201), data 222 (1), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release + `checkReleaseApiKeyEntryAbsent` verts |
+### 139.3 Suites de la revue (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-19 | Revue PO des points, point 1 : segment court sans glucides avec eau ou sodium ⇒ `NO_CARBS` (pastille « Pas de glucides », eau et sodium chiffrés, `result_tri_short_segment_run` / `_bike` du PO) ; `NOTHING` seulement si eau **et** sodium à 0 (textes « rien à prendre ») ; ≤ 1 h 15 avec eau : « Pas de glucides » en tête, `result_tri_short_total` du PO, total montré | `TriathlonResultModelTest`, `TriathlonScreensTest` ; corpus : les 8 cas `SHORT_FORMAT_NO_CARBS` de `multisport.jsonl` ont tous de l'eau (300 à 305 mL) | OK |
+| Q-085d1-20 | Somme de l'eau des cartes = eau de « Sur tout le triathlon » (à l'arrondi près), S, M, L, XXL et ≤ 1 h 15 ; natation et cartes sans chiffre à 0 mL | `TriathlonResultModelTest` | OK |
+| Q-085d1-21 | BUG-212 : « tu fais un triathlon de … » et icône triathlon au calendrier ; vélo simple inchangé | `TriathlonHomeTest` | OK |
+| Q-085d1-22 | BUG-213 : pas de « Replanifier » pour un triathlon pas démarré, « Enregistrer comme faite » seul ; `canReplan` faux | `ReplanScreenTest`, `MultisportElsewhereTest` | OK |
+| Q-085d1-23 | Suite complète + release après fusion de `origin/develop` (121, 122) | Gradle (JDK 21) | **verte** : app 2 641 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` ; corpus v10 inchangés (SHA-256) |
+
+## 140. Triathlon : ravito par segment (085-d2) — réalisation
+(Numéro 140 : prochain § libre sur `develop` à `481ece7`.)
+### 140.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d2-01 | `SegmentTargets.of` : vélo et course seulement, cibles du moteur par segment ; cibles enregistrées prioritaires si le recalcul diffère (hors tolérances), recalcul gardé dans les tolérances ; paramètres illisibles → `SAVED` ; refus du moteur → `SAVED_CARBS_ONLY` sur la durée du segment ; saisie illisible ou séance simple → aucune cible ; course du S : 0 g, eau du moteur, aucun plafond nul | `SegmentTargetsTest` | OK |
+| Q-085d2-02 | Stock suivi diminué des lignes de l'autre segment (jamais < 0) ; éléments enregistrés répartis par `segmentPosition` | `TriathlonPlanOpsTest` | OK |
+| Q-085d2-03 | ViewModel : ouverture sur le vélo, cibles propres à chaque segment, jauges sur les cibles du segment affiché ; saisie gardée d'un segment à l'autre ; changement non enregistré de l'autre segment compté ; « Proposer » ne touche que le segment affiché, la course ne reprend pas les gels prévus pour le vélo (contre-épreuve : sans plan vélo, elle les prend) ; enregistrement unique avec `segmentPosition`, réouverture dans le bon segment ; actif avec un seul segment ; modèles sur le segment affiché (sport et durée du segment) ; mort du processus ; S : course « Pas de glucides » ; règle d'ouverture (premier « À composer », sinon vélo) | `TriathlonFuelingViewModelTest` | OK |
+| Q-085d2-04 | Écran (Robolectric) : options Vélo · bidon / Course · flasque ≥ 64 dp, choix unique, pastilles « À composer », pas de natation ; « Ce que tu emportes… » ; S : texte du PO avec l'eau, ni jauges ni « Proposer » ; eau et sodium nuls : « Rien à emporter… » et « Rien à prendre » ; pas d'« Horaires des prises » ; retour avec changement non enregistré sur l'autre segment : dialogue existant | `TriathlonFuelingScreenTest` | OK |
+| Q-085d2-05 | « Composer le ravito » : résultat enregistré avec glucides (≤ 1 h 15 : « Modifier » seul) ; accueil : étape COMPOSE sans plan, CONSULT avec plan, jamais « Démarrer » ni « Horaires » ; triathlon illisible : ravito refusé | `TriathlonResultModelTest`, `TriathlonScreensTest`, `MultisportElsewhereTest` | OK |
+| Q-085d2-06 | Contenant lu dans le catalogue des sports (`ContainerUi.name`) | `SportUiTest` | OK |
+| Q-085d2-07 | Moteur, corpus et `:data` inchangés | `git diff -- engine/ data/` vide | OK |
+| Q-085d2-08 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 667 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 140.2 Revue + QA (10/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d2-09 | Contre-épreuves : `segmentPosition` retiré à l'enregistrement (2 échecs), stock non réservé (1 échec), segment affiché non restauré après mort du processus (1 échec) ; annulées | `TriathlonFuelingViewModelTest` | OK (rouges puis annulées) |
+| Q-085d2-10 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 667 (201 ignorés), data 222 (1), engine 711, network 153, 0 échec ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` OK |
+| Q-085d2-11 | Textes du vélo sans glucides (`fueling_tri_bike_nothing*`) | relecture PO | **À faire** (non atteints avec les paramètres livrés) |
+
+## 141. Moteur v11 : perte de poids attendue cumulée du triathlon (ticket 123) — réalisation
+
+> § 140 réservé au 085-d2 (développé en parallèle).
+
+### 141.1 Tests ajoutés
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `engine/…/multisport/MultisportExpectedLossTest` (14 tests) | perte de chaque segment = (sueur − eau prévue) × durée, natation sans boisson, T1 / T2 au débit de sueur du segment suivant, total / poids, étapes `BODY_MASS` et `EXPECTED_BODY_MASS_LOSS` ; transitions de 0 min ; **XXL à 30 °C 60 % : avertit une fois alors qu'aucun segment seul n'avertit** ; **M à 10 °C : n'avertit pas** ; M à l'air par défaut : avertit (segments < 2 %, cumul > 2 %) ; bornes juste sous / juste au-dessus / exactement à 2 % (durée de T2 calculée) ; natation seule au-dessus de 2 % ; jamais sur un segment, sur le triathlon si et seulement si cumul > 2 % (4 formats × 4 airs × 3 sportifs) ; autres avertissements d'eau des segments gardés dans l'ordre ; seuil lu dans les paramètres ; poids de référence sans saisie |
+| `app/…/TriathlonResultModelTest` (+ 2) | XXL à 30 °C : `EXPECTED_LOSS_ABOVE_TARGET` affiché une fois, en premier, lu dans `MultisportResult.hydrationWarnings`, jamais dans un segment ; chaleur du vélo gardée ; M à 10 °C : rien |
+| `GoldenCorpusV11Test` | `cases.jsonl` v11 = cas v10, sorties identiques hors `engineVersion` |
+| `GoldenMultisportCorpusV11Test` | comparaison stricte des 285 cas ; perte cumulée recalculée depuis le fichier et règle « avertissement ⇔ cumul > 2 % » sur chaque succès ; jamais sur un segment ; ≥ 10 cas du risque (193) ; les 250 cas du v10 repris, seuls changent `engineVersion`, le code retiré des segments et les deux nouvelles clés |
+| `GoldenMultisportCorpusV10Test` (+ 1) | rejeu avec exceptions nommées (`engineVersion`, perte des segments) ; les avertissements retirés suivaient exactement « perte du segment > 2 % » |
+
+Tests existants modifiés (légitimes) : épingles de version 10 → 11 (`EngineVersionTest`, `MultisportEngineTest`, `MethodFactsTest`, `CyclingWithoutFtpLevelTest`) ; `MultisportTotalCapTest` (eau du segment = segment seul **sans** `EXPECTED_LOSS_ABOVE_TARGET`, présence vérifiée dans la séance seule) ; `GoldenCorpusV10Test` (exception `engineVersion`, comme v7 à v9).
+
+### 141.2 Contre-épreuve
+`aboveTarget` forcé à faux ⇒ 6 tests de `MultisportExpectedLossTest`, 1 de `TriathlonResultModelTest` et `GoldenMultisportCorpusV11Test` (« every triathlon case gives its frozen result ») rouges ; annulée, `git diff` vide.
+
+### 141.3 Résultats
+Suite complète (JDK 21) verte : app 2 658 (201 ignorés), data 222 (1 ignoré), engine 724, network 153, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,6 % des instructions ; package `multisport` : 0 branche manquée sur 117. Corpus v7 à v10 inchangés (SHA-256) ; v11 reproduit à l'identique par une seconde génération en dossier temporaire.
+
+### 141.4 Revue + QA (10/12/2026) — verte
+| Vérification | Résultat |
+|---|---|
+| Corpus v7 à v10 inchangés ; `cases.jsonl` v11 = v10 à `engineVersion` près (`cmp`) | OK |
+| Régénération v11 en dossier temporaire (`FUEL_GOLDEN_OUT`) | `cases` `50b19c60…`, `multisport` `eff79d60…` : identiques |
+| Contre-épreuve : T1 au débit de la natation | 1 test moteur rouge ; annulée |
+| Contre-épreuve : avertissement de perte laissé sur la course | 3 tests moteur + `GoldenMultisportCorpusV11Test` rouges ; annulée |
+| `TriathlonScreensTest` (+ 1) : texte du triathlon (`engine_warning_expected_loss_above_target_triathlon`, texte exact du PO) affiché une fois, jamais celui de la séance simple ; la séance simple garde le sien | OK |
+| Suite complète JDK 21 `--rerun-tasks` | app 2 659 (201 ignorés), data 222 (1), engine 724, network 153, 0 échec ; spotless, lint, debug, release + `checkReleaseApiKeyEntryAbsent` verts |
+
+## 142. Triathlon : écran Horaires à segments (085-d3) — réalisation
+(Numéro 142 : prochain § libre sur `develop` à `a04fe07`.)
+
+### 142.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d3-01 | Migration 10 → 11 automatique sur `10.json` (inchangé) : triathlon à 5 segments et séance simple gardés, colonnes `intakeIntervalMin` / `hydrationRhythmMin` nulles puis écrites par segment ; 1 → 11 | `SegmentScheduleMigrationTest` (MigrationTestHelper) | OK |
+| Q-085d3-02 | `replaceMultisportSchedule` : prises et produits avec `segmentPosition`, réglages par segment, réglages de la séance nuls ; séance en cours refusée (BUG-052) ; séance simple refusée ; recalcul de la saisie garde les réglages des segments | `MultisportScheduleTest`, `WaterBackupTest` (schéma 11) | OK |
+| Q-085d3-03 | Segments bout à bout ; bornes du vélo lues dans `result.bike.schedule` (15 min, jusqu'à la fin du vélo) et **différentes** de `scheduleFor(CYCLING)` ; course 10 / 15 ; prises décalées du début du segment, `itemIndex` du produit du segment ; frise de la séance renumérotée, clés distinctes par segment ; bandes étiquetées ≥ 40 dp ; relecture par segment | `TriathlonScheduleModelTest` | OK |
+| Q-085d3-04 | ViewModel (Room en mémoire) : 5 sections, réglages du segment (vélo 15 ≠ 10 de `scheduleFor(CYCLING)`), prises dans les bornes, intervalle par défaut `intervalFor(sport, préférence)`, somme du titre, « Recalculer » d'un segment seul, déplacement / ajout hors bornes refusés, enregistrement unique (offsets globaux, `segmentPosition`, réglages par segment, séance nulle) et réouverture identique, séance commencée en lecture seule, mort du processus | `TriathlonScheduleViewModelTest` | OK |
+| Q-085d3-05 | Écran (Robolectric) : titres exacts, heures d'horloge, textes de bornes du PO, « Boisson · bidon » / « Boisson · flasque » seulement, ni « Démarrer » ni « Carte accompagnateur » (même après enregistrement), ajout hors segment refusé sous le champ (≥ 48 dp), vue Liste à 150 % | `TriathlonScheduleScreenTest` | OK |
+| Q-085d3-06 | Accès : `canSchedule` vrai pour un triathlon avec glucides, faux si illisible ou sans glucides ; accueil étape « horaires » sans « Démarrer » ; écran Horaires ouvert ; « Horaires des prises » dans le ravito une fois le plan enregistré | `MultisportElsewhereTest`, `TriathlonFuelingScreenTest` (tests du 085-d2 mis à jour) | OK |
+| Q-085d3-07 | Séance simple inchangée | tests existants d'Horaires, d'accueil et de ravito | OK |
+| Q-085d3-08 | Moteur et corpus inchangés | `git diff -- engine/` vide | OK |
+| Q-085d3-09 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 706 (201 ignorés), data 229 (1 ignoré), engine 724, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 142.2 Revue + QA (10/12/2026)
+Suite complète JDK 21 `--rerun-tasks` + release verte (mêmes compteurs que Q-085d3-09). Contre-épreuves rouges puis annulées : réglages lus dans `scheduleFor(sport)` (3 tests rouges), décalage du début du segment retiré (2 rouges), garde BUG-052 de `replaceMultisportSchedule` retirée (1 rouge). Détail dans la fiche 085-d3.
+
+## 143. Moteur v12 : marge d'eau de 2 % partagée sur tout le triathlon (ticket 124) — réalisation
+
+> § 142 réservé au 085-d3 (développé en parallèle).
+
+### 143.1 Tests ajoutés
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `engine/…/multisport/MultisportSharedFluidMarginTest` (11 tests) | marge = 2 % × poids − natation − T1 et T2 ; reste réparti au prorata de la sueur estimée (débit × durée), part = étape `ALLOWED_FLUID_DEFICIT` du segment, étape du triathlon ; sans garde-fou qui lie, vélo et course boivent la même part de leur sueur et le cumul vaut 2 % pile ; reste < 0 et reste = 0 : parts nulles, eau au plafond ; garde-fous (≤ 80 % de la sueur, ≤ 1 200 mL/h, eau totale < sueur) sur 4 formats × 4 airs × 3 sportifs ; la limite liée à la sueur passe avant le plancher de 300 mL/h ; 1 200 mL/h lie encore ; plafond de la course du triathlon (60 g/h) après le partage, eau de la course changée ; **M et L de 5 à 20 °C, 30 à 80 %, 70 kg, sudation par défaut : ≤ 2 %, aucun avertissement** ; **XXL à 30 / 35 °C : averti une fois** ; fraction lue dans les paramètres |
+| `engine/…/multisport/MultisportExpectedLossTest` (bornes refaites) | moteur v12 : le cumul ne dépasse 2 % que si l'eau bute sur son plafond ; 70.3 à 25 °C 60 % avec T2 réglée juste sous / juste au-dessus / pile au point où l'eau atteint 80 % de la sueur ; Sprint à 30 °C au plancher : sous 2 % ; M à l'air par défaut : plus averti (v11 : averti) |
+| `app/…/TriathlonScreensTest` (+ 1) | L à l'air par défaut : l'eau totale des cartes vélo et course est celle du moteur v12 (plus haute que le segment seul), pas d'avertissement de perte |
+| `GoldenCorpusV12Test` | `cases.jsonl` v12 = cas v11, sorties identiques hors `engineVersion` |
+| `GoldenMultisportCorpusV12Test` (6 tests) | comparaison stricte des 285 cas ; marge recalculée depuis le fichier (parts, étapes), garde-fous, plafond de la course, « avertissement ⇔ cumul > 2 % » sur chaque succès ; reste > 0 et ≤ 0, eau limitée par la sueur, ≥ 10 cas à 2 % pile ; cas du v11 repris, seule l'eau du vélo et de la course bouge ; `waterBeforeSharingMlPerHour` = eau figée du v11 |
+| `GoldenSharedWater` (exception nommée) | rejeu des corpus triathlon v10 et v11 : retire des deux côtés l'eau / le sodium du vélo et de la course, la perte cumulée et les clés du v12 ; le reste comparé tel quel |
+
+Tests existants modifiés (légitimes) : épingles de version 11 → 12 (`EngineVersionTest`, `MultisportEngineTest`, `MethodFactsTest`, `CyclingWithoutFtpLevelTest`) ; comparaisons « segment = séance simple » du triathlon recalées sur le segment avec sa part de la marge (`MultisportEngineTest`, `MultisportRunCapTest`, `MultisportShortFormatTest`, `MultisportTotalCapTest`, fixture `withShare`) ; transitions : l'eau totale monte avec elles (elles entament la marge) ; `GoldenCorpusV11Test` (exception `engineVersion`, comme v7 à v10).
+
+### 143.2 Contre-épreuve
+Parts du vélo et de la course inversées dans `MultisportEngine.sharedFluidDeficit` ⇒ 5 tests de `:engine` (`MultisportSharedFluidMarginTest` 2, `MultisportExpectedLossTest` 3) et `GoldenMultisportCorpusV12Test` (« every triathlon case gives its frozen result ») rouges ; annulée, `git diff` du code de production sans écart.
+
+### 143.3 Résultats
+Suite complète (JDK 21) verte : app 2 701 (201 ignorés), data 222 (1 ignoré), engine 736, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % des instructions ; package `multisport` : 0 branche manquée sur 117. Corpus v7 à v11 inchangés (SHA-256) ; `cases.jsonl` v12 = v11 à `engineVersion` près (`sed` + `cmp`).
+
+### 143.5 Plafond d'eau de la course du triathlon, 800 mL/h (recette PO du 124, décision du porteur du 10/12/2026) — réalisation
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `engine/…/multisport/MultisportRunWaterCapTest` (8 tests) | course ≤ 800 mL/h sur 4 formats × 4 airs × 3 sportifs, vélo dans ses garde-fous, des courses seules au-delà de 800 inchangées ; report absorbé par le vélo (70.3 à 20 °C 60 % : course 800, report = (eau sans plafond − 800) × durée, eau totale inchangée, perte 2 % pile, pas d'avertissement) ; vélo à 80 % de sa sueur : report en perte, averti (70.3 à 25 °C) ; report plus grand que la part du vélo : part à 0, vélo à son plafond (XXL à 30 °C) ; rien sous le plafond ; plafond lu dans les paramètres (900) ; M de 10 à 20 °C jusqu'à 80 % et L à l'air par défaut sans avertissement ; **limite : L à 20 °C 80 % averti** |
+| `MultisportParametersTest` | valeur par défaut 800 ; 0 et NaN refusés |
+| `GoldenCorpusV11Test` (+ 1) | cas `DEFAULT` rejoués avec `parameters-v11.json` (figé avant le paramètre, `cafb4b0`), empreinte `542df026…` épinglée, sans `runMaxWaterMlPerHour` |
+| `GoldenMultisportCorpusV12Test` | parts, report et déficits recalculés depuis le fichier ; **eau de la course ≤ 800 mL/h sur chaque succès** ; report présent, plus grand que la part du vélo, et absent |
+
+Tests existants modifiés : `MultisportSharedFluidMarginTest` (1 200 mL/h vérifié sur le vélo, course à 800 ; reste nul : parts nulles ; critère M et L jusqu'à 60 % d'humidité), `MultisportExpectedLossTest` (bornes « eau à 80 % de la sueur » refaites sur un 70.3 à 10 °C où la course reste sous 800 ; avertissements des segments avec le plafond de la course relevé à 1 200 mL/h), `MultisportTotalCapTest` (plafond de la course relevé à 1 200 mL/h pour garder le cas « 1 200 sur chaque segment »).
+
+Contre-épreuve : report vers le vélo supprimé (part du vélo non diminuée) ⇒ 5 tests de `MultisportRunWaterCapTest` et `GoldenMultisportCorpusV12Test` (« every triathlon case gives its frozen result ») rouges ; annulée (`git diff` du moteur vide).
+
+Corpus : `multisport.jsonl` v12 régénéré une fois sur `8cb76f6` (dossier temporaire), SHA-256 `0a4c20cb…2ce9` ; `cases.jsonl` v12 reproduit octet pour octet (`cmp`), non réécrit ; v7 à v11 inchangés. 147 cas reportent de l'eau sur le vélo ; avertis 151 → 160.
+
+Résultats : Suite complète JDK 21 `--rerun-tasks` verte : app 2 702 (201 ignorés), data 222 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % ; `multisport` 0 branche manquée sur 121.
+
+## 144. Triathlon : export, sauvegarde-restauration et filtre de l'historique (ticket 085-f) — réalisation
+
+### 144.1 Tests ajoutés
+- `data` — `TriathlonBackupTest` (8 tests, Robolectric) : aller-retour codec d'un triathlon (5 segments, distances, `startedAt`, horaires par segment, `segmentPosition` des produits et prises, `inputsJson` / `calcDetailsJson` identiques, réexport octet pour octet) ; séance simple sans `format` / `segments` / `segmentPosition`, mêmes séances qu'un export du schéma 9 ; fichier du schéma 9 et fichier de référence du format 1 lus en séances simples sans segment ; schéma 10 refusé par `decode(…, supportedSchemaVersion = 9)` → `FUTURE_VERSION` ; refus (`INVALID`) : segment manquant ou absent, sport ou `kind` hors de sa position, `session.sport` ≠ vélo, segments sur séance simple, `MULTISPORT` sans segment, durée négative, intervalle nul, `segmentPosition` sur transition, hors bornes ou sur séance simple ; aller-retour Room → fichier → autre base Room identique (id des segments mis à part) ; historique : triathlon absent sous « Vélo » (`SINGLE`), seul sous « Triathlon » (`MULTISPORT`), `hasMultisport`.
+- `app` — `HistoryTriathlonFilterTest` (3 tests) : `HistoryFilters` → sport et format de la requête.
+
+### 144.2 Contre-épreuve
+Export des segments supprimé (`segments = emptyList()` dans `toBackup`) ⇒ 4 tests de `TriathlonBackupTest` rouges ; annulée (fichier restauré).
+
+### 144.3 Résultats
+Suite complète JDK 21 verte : app 2 726 (201 ignorés), data 237 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+### 144.4 Revue + QA (10/12/2026)
+| Cas | Vérification | Test | Résultat |
+|---|---|---|---|
+| Q-085f-1 | Fichier du schéma 10 lu ; schéma `SCHEMA_VERSION + 1` refusé (`FUTURE_VERSION`) | `TriathlonBackupTest` (QA) | OK |
+| Q-085f-2 | `segmentPosition` nul sur produit et prise d'un triathlon accepté (produit rangé au vélo, prise par son heure) | `TriathlonBackupTest` (QA) | OK |
+| Q-085f-3 | Prise en position 0 (natation) refusée | `TriathlonBackupTest` (QA, `@Ignore`) | **BUG-214** : acceptée, invisible dans les horaires (corrigé, § 145) |
+| Q-085f-4 | Restauration qui échoue après le vidage ⇒ base précédente intacte, segments compris | `TriathlonBackupTest` (QA) | OK |
+
+Contre-épreuves : `readAll` sans segments ⇒ 2 tests rouges ; filtre `format` neutralisé ⇒ 1 test rouge ; annulées. Suite complète verte (3 864 tests, 0 échec), release verte.
+
+## 145. Import : prise ou produit d'un triathlon sur la natation refusé (BUG-214) — réalisation
+
+### 145.1 Tests
+- `data` — `TriathlonBackupTest` : `an intake on the swim segment is refused` réactivé (`@Ignore` retiré) ; `a segment position must designate a sport segment of a triathlon` : un produit en position 0 (natation) est désormais refusé (`INVALID`, l'assertion « accepté » est inversée). `segmentPosition` nul toujours accepté (Q-085f-2 inchangé).
+
+### 145.2 Contre-épreuve
+Ligne `if (position !in fueledPositions) return false` neutralisée dans `hasConsistentSegments` ⇒ 2 tests de `TriathlonBackupTest` rouges ; annulée.
+
+### 145.3 Résultats
+Suite complète JDK 21 verte : app 2 726 (201 ignorés), data 241 (1 ignoré, sans `@Ignore` : hypothèse non remplie), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+## 146. Triathlon visible : tuile pleine largeur du groupe Sport (085-d4) — réalisation
+
+### 146.1 Tests
+- `app` — `TriathlonScreensTest` (Compose, Robolectric) : 4 tuiles du groupe Sport inchangées et actives, tuile « Triathlon » pleine largeur (≥ 64 dp, sous les sports, sous-titre « Natation, vélo, course », non choisie) qui appelle l'entrée du triathlon ; triathlon en cours ⇒ tuile choisie, sport simple désélectionné, pas de lieu de nage ; à 200 % sur 360 dp : sports sur 2 rangées, « Triathlon » en 3e, sous-titre sous le titre ; modification d'une séance simple ⇒ tuile « Triathlon » désactivée + « Pour faire un triathlon, crée une nouvelle séance. » ; modification d'un triathlon ⇒ 4 sports désactivés + « Pour passer d'un triathlon à une séance simple, crée une nouvelle séance. ». Tests du 085-d1 adaptés (« Natation », « Vélo », « Course à pied » sont aussi des tuiles : le titre de segment est le dernier nœud).
+- `app` — `TriathlonSessionViewModelTest` : revenir sur « Triathlon » dans la même saisie restitue format, durées, distances, transitions et intensités (saisie marquée modifiée) ; la saisie mise de côté survit à la mort du processus ; après passage en séance simple, aucun résultat de triathlon affiché ni enregistrable (étape saisie, « Enregistrer » sans effet), et le retour exige un nouveau calcul.
+- `app` — `TriathlonVisibleJourneyTest` (appli réelle, `RealAppRule`) : « + » → tuile « Triathlon » → format M → Calculer → résultat → Enregistrer (séance `MULTISPORT` en base) → Composer le ravito → Proposer un plan → Enregistrer le plan → Horaires des prises.
+- `StringsBrandNamesTest` inchangé, vert (aucun « Ironman » ni « 70.3 » dans les textes).
+
+### 146.2 Contre-épreuve
+Restitution neutralisée dans `TriathlonController.enter` (`TriathlonUi(form = TriathlonForm(), …)`) ⇒ 3 tests de `TriathlonSessionViewModelTest` rouges ; annulée.
+
+### 146.3 Résultats
+Suite complète JDK 21 verte : app 2 734 (201 ignorés), data 241 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+## 147. Triathlon : séance en cours à segments (085-e) — réalisation
+
+### 147.1 Tests
+- `data` — `MultisportLiveSegmentsTest` (4) : `setSegmentStartedAt`, décalage des départs confirmés (`shiftSegmentStarts`, départs nuls intacts), `cancelStart` efface les départs, `freezeSegmentSchedules` fige les réglages de chaque segment.
+- `app` — `SegmentTimelineTest` (15) : départs effectifs (prévu, confirmé, en avance, en retard), segment courant et suivant, fin de séance, prise rattachée à son segment, décalage des prises par l'écart réel/prévu, convention `startedAt` = départ + pauses + écoulé, séance simple ⇒ pas de chronologie.
+- `app` — `TriathlonRemindersTest` (5) : réglages de chaque segment tirés du moteur (vélo 15 min / gorgées, course 10 min / 15), jamais de `scheduleFor(session.sport)` ; rappels « Bois » par segment avec numérotation globale ; aucun rappel pendant la natation ni les transitions ; prises décalées avec leur segment.
+- `app` — `TriathlonLiveControllerTest` (8) : démarrage ⇒ natation confirmée et réglages figés ; annulation du démarrage ⇒ départs effacés, réglages restaurés ; « segment suivant » confirme le premier segment non confirmé et décale les alarmes restantes ; appui en pause ; la pause n'est pas un retard ; plus de segment ⇒ sans effet.
+- `app` — `TriathlonLiveScreenTest` (5, Compose) : bloc du segment (« Vélo · 0:23 sur 1:15 », « Puis … dans … »), libellés du bouton (« Je sors de l'eau », « Je pars en vélo »…), textes calmes natation/transition, pas de cumuls ni d'objectif, bouton ≥ 48 dp et libellé.
+- `app` — `MultisportElsewhereTest` et `TriathlonScheduleScreenTest` adaptés : triathlon lisible démarrable (accueil, horaires « Démarrer la séance »), illisible non démarrable.
+
+### 147.2 Contre-épreuves
+- Décalage des départs à la reprise neutralisé ⇒ `TriathlonLiveControllerTest` « pause - the pause is not lateness… » rouge ; annulée.
+- `triathlonSettings` avec `scheduleFor(leg.sport)` ⇒ `TriathlonRemindersTest` « settings of each segment come from the engine… » rouge ; annulée.
+
+### 147.3 Résultats
+Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Moteur et schémas Room inchangés.
+
+### 147.4 Revue + QA (11/12/2026)
+- `TriathlonLiveControllerTest` (+3, 11 au total) :
+  - « QA - a triathlon start failing after RUNNING is undone… » : échec du démarrage (service refusé, BUG-065) ⇒ séance `PLANNED`, segments identiques à avant (aucun départ, réglages d'origine), aucune alarme ; le démarrage suivant repart de la natation.
+  - « QA - process killed after a late T1… » : processus tué après un T1 confirmé 5 min en retard, alarmes perdues ; nouveau contrôleur + `reschedule()` ⇒ prises et rappels toujours décalés de 5 min, alarmes reprogrammées, le bouton propose le vélo (jamais T1 une seconde fois).
+  - « QA - stopped while paused… » : séance arrêtée en pause ⇒ le début confirmé de T1 garde son temps de séance (37 min). **Rouge avant correction** (27 min : la pause finale entrait dans `pausedTotalMs` sans décaler les débuts de segment) ; corrigé dans `LiveSessionController.finish`.
+- Non-régression séance simple et natation seule (084-g) : `SwimmingRemindersTest` (aucune alarme, aucun service), `LiveSessionControllerTest`, `ScheduleSwimmingTest` verts dans la suite complète.
+- Suite complète JDK 21 verte après correction : app 2 771 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+### 147.5 Décisions du porteur du 11/12/2026, défauts D2 / D3 (2e passe du développeur)
+- `app` — `SegmentTimelineTest` (19, réécrit) : constante `SPORT_OVERRUN_LIMIT` = 0,5 ; sans appui, natation jusqu'à 48 min puis tout passe seul (vélo passé seul : à sa durée prévue) ; bouton = prochain sport (vélo pendant natation/T1, course pendant vélo/T2, rien en course) ; « Je pars à vélo » en retard (43 min, après la limite à 50 min) et en avance (30 min) ; vélo démarré au bouton qui attend « Je pars courir » jusqu'à 112,5 min ; « Je pars courir » en avance retire les prises en attente du vélo tombées après l'appui (une prise décidée reste, jamais reportée) ; course sans marge ; fin annoncée sans la marge (`projectedEndMs`) ; heure posée sur une transition ignorée ; pauses avant l'appui, **pendant l'attente** (limite en temps de séance), appui en pause, après l'appui.
+- `app` — `TriathlonLiveControllerTest` (18) : horloge simulée et vrai `AlarmManager` ; aucun rappel du vélo pendant une natation dépassée (remarque de la QA) ; appui en retard / en avance ; vélo sans « Je pars courir » (rappels de la course après la limite), puis appui ; « Je pars courir » en avance (rappels du vélo après l'appui retirés, course inchangée en grammes) ; course plus longue que prévu (aucune alarme reprogrammée, plus de rappel) ; bouton après un passage seul au vélo = course ; pause pendant l'attente ; **« Sauté » ne reporte ni n'alourdit aucune prise** ; fin : « Non confirmé » seulement pour les prises prescrites du vélo et de la course (D3 : prise en natation et prise retirée restent « prévues ») ; tests QA adaptés.
+- `app` — `TriathlonRemindersTest` (6), `TriathlonLiveScreenTest` (7 : « Je pars à vélo » / « Je pars courir », textes du PO, « 23 min sur 1 h 15 », compte à rebours masqué au-delà de la durée prévue, « Bois selon ta soif. », notification « Vélo · 1 h 05 »), `MultisportElsewhereTest` (+1 : triathlon sans glucides démarré, aucun rappel), `HomeTriathlonNoCarbsTest` (nouveau, Compose : « Démarrer » + « Voir les conseils »).
+- `data` — `MultisportLiveSegmentsTest` (6, +2) : `resumeTriathlon` et `finishTriathlon` (D2, une transaction chacune ; prises données seulement, D3).
+- Contre-épreuves : `SPORT_OVERRUN_LIMIT` à 0 ⇒ 17 tests rouges (`SegmentTimelineTest`, `TriathlonLiveControllerTest`) ; filtre « segments avec rappels » retiré de la fin ⇒ test de fin D3 rouge ; annulées.
+- Suite complète JDK 21 verte : app 2 787 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts. Moteur et schéma Room inchangés.
+
+### 147.6 Revue + QA, 2e passe (11/12/2026)
+- `app` — `TriathlonLiveQaSecondPassTest` (nouveau, 3, Room en mémoire + vrai `AlarmManager`) :
+  - « QA2 - process killed during the swim margin… » : toujours dans l'eau à 40 min (prévu 32), processus tué, alarmes perdues ; nouveau contrôleur + `reschedule()` ⇒ toujours la natation, prises du vélo et de la course après la limite (+ 16 min), alarmes identiques, rien n'a sonné ; « Je pars à vélo » à 42 min ⇒ vélo + 6 min, course + 6 + 37,5 min, alarmes recalées.
+  - « QA2 - Je pars a velo without ever Je pars courir… » : vélo démarré à l'heure, aucun autre appui, `fireDue()` minute par minute jusqu'à la fin ⇒ les 5 prises sonnent, celles de la course seulement après 150,5 min (limite du vélo + T2) ; T2 affichée entre la limite et la course.
+  - « QA2 - triathlon without carbs starts… » : triathlon S sans glucides (`startsWithoutSchedule`), gorgées activées ⇒ démarré, service publié avec la chronologie, aucun rappel ni alarme, ni après « Je pars à vélo » / « Je pars courir » ; aucune notification de prise ; arrêt ⇒ `DONE`.
+- Sondage (test temporaire, retiré) : double appui à 300 ms sur « Je pars à vélo » ⇒ vélo puis course démarrés, rappels du vélo perdus — **BUG-215** (majeure).
+- Commentaires périmés corrigés (« Je pars en vélo », « premier segment non confirmé », « un triathlon ne démarre pas ») dans `LiveSessionScreen`, `LiveSessionViewModel`, `LiveSessionController`.
+
+## 148. Site Kerozen et fiche Play Store : triathlon (ticket 125) — réalisation
+### 148.1 Cas de test (site statique et textes, sans test automatique)
+| # | Cas | Méthode | Résultat (11/12/2026, développeur) |
+|---|---|---|---|
+| 1 | Bloc Triathlon du site = paragraphe TRIATHLON de `store-fiche.md` | script Node, comparaison puce par puce après normalisation des espaces insécables | identique (4 puces) |
+| 2 | Aucun chiffre de dose dans les textes ajoutés | regex `\d+ (g\|mL\|mg\|%)`, `g/h`, `mL/h`, `mg/h` sur le bloc du site (alt compris) et le paragraphe de la fiche | aucun (seulement des heures et « 20 minutes ») |
+| 3 | Ni « Ironman », ni « 70.3 », ni « Half » | `grep -rni "ironman\|70\.3\|half" site docs/design/store-fiche.md docs/design/store-captures.md` | 0 |
+| 4 | Plus aucune puce « Pour l’instant, pas d’écran de séance en cours… » ni phrase de l’aide sur le triathlon (décision du porteur du 11/12/2026) | `grep -rn "Pour l’instant\|ne se démarre pas" site/` et dans le bloc de la description longue ; `grep -c triathlon site/aide.html` | 0 ; 0 (la fiche ne la cite que dans ses notes, comme texte retiré) |
+| 5 | 4e puce vraie dans l’appli | lecture de `strings_live_triathlon.xml` (`live_tri_start_bike`, `live_tri_start_run`, `live_tri_quiet_*`), fiche 085-e (rappels seulement pour vélo et course) | vraie |
+| 6 | Longueur de la fiche | script Node (points de code, LF) : titre, description courte, description longue | 28 / 30, 75 / 80, **3 966 / 4 000** (44 sauts de ligne) |
+| 7 | Images du site aux tailles du `srcset`, dimensions = `width` / `height` | `ffprobe` sur `capture-sports-*`, `capture-triathlon-*` | 480 × 944 (PNG rgb24 et WebP), 720 × 1416, 960 × 1888 |
+| 8 | `capture-8` retirée du site | `grep -rn capture-8 site/` ; `site/img/capture-8-*` supprimés | 0 |
+| 9 | HTML : `id` uniques, ancres et `aria-labelledby` résolus, `alt` sur chaque `img`, fichiers référencés (y compris `srcset`) présents, balises équilibrées | script Node | OK (5 pages) |
+| 10 | Ni JS, ni ressource tierce ajoutés | `grep` `<script`, `javascript:`, `@import`, `https?://` | aucun nouveau (liens sortants existants de la confidentialité et des mentions légales) |
+| 11 | Rendus 390 / 1280 px avant / après | Chrome sans interface piloté par le protocole DevTools (émulation mobile à 390 px) ; `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` | regardés : 5 puces sur 2 lignes à 390 px sans mot coupé ; bloc Triathlon capture à droite sur ordinateur, sous le texte sur mobile ; carte B à cinq choix |
+| 12 | Lisibilité à 200 % (360 px) | même outil, `font-size: 200%` sur `html`, `scrollWidth` | 360 (aucun défilement horizontal), aucun mot coupé à l’œil |
+| 13 | Capture 8 de la fiche | `ffprobe` ; lecture du PNG | 1080 × 1920, PNG rgb24 sans transparence ; écran entier 648 × 1404 à y = 458 ; bandeau « Ton triathlon, » (citron) / « segment par segment. » (blanc) ; barre d’état de la capture 1 (18:27) collée à la place de celle de la brute (17:15, 46 % en charge), jonction invisible |
+| 14 | Contrastes | aucune couleur nouvelle (classes existantes `apres`, `puce`, `coches`) | paires déjà vérifiées au 117 / 121 |
+
+### 148.2 Non vérifié / points ouverts
+- Rendu réel sur Cloudflare Pages (nouveaux noms d’images, donc pas de `?v=` à ajouter) : après fusion, avec l’accord du porteur.
+- Barre d’état de la capture 8 : celle des anciennes captures garde l’icône « son coupé » et la batterie en charge (aucune barre en mode démo dans le dépôt) ; à valider par le porteur.
+
+### 148.3 Revue + QA (11/12/2026)
+Contrôles refaits par la QA (scripts propres : Node pour les textes et le HTML, ffprobe / ffmpeg pour les images, Chrome sans interface par le protocole DevTools pour le rendu) : cas 1 à 13 du § 148.1 confirmés. Longueurs 28 / 75 / 3 966 ; 4 puces identiques site / fiche ; aucune dose, aucun « Ironman / 70.3 / Half / Bike Fuel » ; 5 pages sans défilement horizontal à 360 (police 200 %), 390 et 1280 px ; capture 8 : jonction de la barre d'état uniforme au pixel. Verdict vert, aucun bug ouvert.
+
+## 149. Triathlon : petits défauts vus sur le S25 (BUG-217 à BUG-220) — revue + QA
+### 149.1 Cas de test (11/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-217-1 | Pastilles : plan vide « À composer », plan composé hors de la cible « Hors de la cible » (jaune), « Réinitialiser » ⇒ « À composer » ; parcours course puis vélo enregistrés ⇒ « Hors de la cible » × 2, aussi à la réouverture ; ouverture sur le premier segment à reprendre | `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK |
+| Q-217-2 | Lecteurs de `SegmentStatus` : `when` exhaustifs ; accueil, héros, calendrier, liste indépendants (existence d'un plan enregistré) | `grep` sur `app/src/main` | OK |
+| Q-217-3 | Recette PO : sur le segment affiché « Hors de la cible », chaque jauge hors de la cible dit le sens et l'écart chiffré | `TriathlonFuelingScreenTest` « QA BUG-217 - off-target segment… » | OK |
+| Q-218-1 | Raison « Glucides hors de la cible » : course 60 g/h, vélo ≤ 120 g/h ; séance simple 120 g/h ; `CARB_TARGET_ABOVE_SOFT_CAP` toujours 120 | `TriathlonFuelingDefectsTest` (développeur) | OK |
+| Q-218-2 | Intestin entraîné : course 90 g/h, vélo ≤ 120 g/h | `TriathlonFuelingDefectsTest` « QA BUG-218 - trained gut… » | OK |
+| Q-219-1 | Natation, T1, T2 : ni « Pris » ni « Sauté », ligne « Prochaine prise dans … · … » ; vélo inchangé ; prise due en T2 répondable ; séance simple et mode « prête » jamais concernés ; bouton du sport suivant ≥ 48 dp | `TriathlonLiveScreenTest` (développeur) | OK |
+| Q-219-2 | Natation dépassée : aucune prise du vélo due avant le départ du vélo (prise à vélo + 5 min, sondé à 40, 45, 47, 50, 53 min) | sondage (test temporaire retiré) | OK |
+| Q-219-3 | Recette PO : prise du vélo due en T2, après « Je pars courir » : ni déplacée ni fusionnée avec la prise de la course | `TriathlonLiveScreenTest` « QA BUG-219 - bike intake still due… » | OK ; **mais elle reste « À prendre » pendant toute la course et masque la prise de la course : BUG-221** |
+| Q-219-4 | Notification de séance en cours pendant la natation | sondage (test temporaire retiré) | **KO mineur : BUG-222** (`[Pris, Sauté, Pause]`) |
+| Q-220-1 | Aucune écriture du plan sans « Enregistrer le plan » : `replacePlan` seulement depuis `savePlan`, pas d'`onCleared`, pas de sauvegarde automatique ; « Quitter » ⇒ rien en base, réouverture « À composer » × 2 | `grep` ; `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK (pas un défaut) |
+| Q-217-220 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 814 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+### 149.2 BUG-221 et BUG-222 (11/12/2026, developpeur)
+Règle BUG-221 (chef de projet, dans la ligne du PO « on ne compense pas en course ») : une prise d'un sport restée sans réponse n'est plus la prise « À prendre » dès qu'un sport placé après le sien a commencé (« Je pars courir » ou passage automatique) ; en T2, la prise du vélo due reste répondable (BUG-219). Ni reportée, ni fusionnée, ni marquée : « Non confirmé » à la fin seulement (D3). BUG-222 : la notification suit la règle de l'écran du BUG-219 (`SegmentTimeline.quiet`, partagée). Séance simple inchangée.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| T-221-1 | Rappel du vélo sans réponse, « Je pars courir » à 100 min : carte « Prochaine prise » sur la prise de la course, rien du vélo ; à 125 min, « À prendre » sur la prise de la course, sans « +1 en attente » | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-2 | Passage automatique à la course (vélo à sa limite + 50 %, T2) : la prise de la course remplace celle du vélo | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-3 | T2 : la prise du vélo due garde « À prendre » et « Pris » (écran) et « Pris » de la notification la vise | `TriathlonDecisionRulesTest` | vert (non-régression BUG-219) |
+| T-221-4 | Notification en course : « Prochaine à … · Gel course », « Pris » vise la prise de la course | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-5 | Room en mémoire : rappel du vélo parti, « Je pars courir » à 60 min ⇒ « Pris » (notification) sur la prise de la course (avancée de 53 min) ; prise du vélo inchangée (heure, `FIRED`, nombre de prises) ; à l'heure de la course, prise de la course notifiée et visée ; arrêt ⇒ prise du vélo « Non confirmé » (D3) | `TriathlonLiveControllerTest` « BUG-221 - … » | rouge avant, vert après |
+| T-221-6 | « Pris » de l'écran pendant la course vise la prise de la course (ViewModel, horloge de l'appli) | `LiveSessionViewModelTest` « BUG-221 - … » | vert |
+| T-221-7 | Règles pures : `isPassed` (faux en T2, vrai au départ de la course, bouton ou automatique), `currentAt`, `unansweredAt`, état enregistré inchangé | `TriathlonDecisionRulesTest` « pure - … » | vert |
+| T-222-1 | Actions de la notification : natation `[Pause]` ; T1 après natation à sa limite `[Pause]` ; vélo `[Pris, Sauté, Pause]` ; T2 prise du vélo due `[Pris, Sauté, Pause]` ; T2 prise du vélo répondue `[Pause]` ; pause en natation `[Reprendre]` | `TriathlonDecisionRulesTest` | 4 rouges avant (natation, T1, T2 répondue, pause), verts après |
+| T-222-2 | Passage automatique d'un segment : notification refaite au bouton et toutes les 30 s (`LiveSessionService.segmentTick`) | lecture de code | OK (≤ 30 s de retard) |
+| T-NR-1 | Séance simple : notification `[Pris, Sauté, Pause]` sur la plus ancienne prise notifiée ; écran « À prendre » + « +1 en attente » ; `currentAt` / `unansweredAt` = `current` / `unanswered` ; jamais `quietSegment` | `TriathlonDecisionRulesTest` « single session - … », tests existants | vert |
+| T-221-222 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 833 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug` (aucune remarque sur les fichiers touchés), `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+À revérifier sur le S25 : voir « Comment tester » des fiches BUG-221 et BUG-222. Non traité (signalé) : la notification « Prises » du rappel du vélo, si elle reste dans le volet, garde ses propres « Pris » / « Sauté » pour cette prise.
+
+### 149.3 BUG-221 et BUG-222 : revue + QA (11/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-221-1 | Horloge obligatoire de `LiveSessionViewModel` : 8 points de construction, `LiveGraph.kt` passe `container.clock::millis` (celle de l'écran), aucune horloge système | `grep` ; `ProductionClockGuardTest` | OK |
+| Q-221-2 | « Pris » / « Sauté » : écran sur `currentAt(clock())` ; notification sur l'identifiant porté par l'intent (`decisionAt`) ; course ⇒ prise de la course, T2 ⇒ prise du vélo due | lecture ; tests du développeur | OK |
+| Q-221-3 | Processus tué puis relancé pendant la course, prise du vélo sans réponse : `reschedule` ⇒ « Pris » de la notification sur la prise de la course ; prise du vélo `FIRED` à son heure ; en pause, idem | `TriathlonLiveControllerTest` « QA BUG-221 - process killed and restarted in the run… » | OK |
+| Q-221-4 | Pause pendant la course : `[Pris, Sauté, Reprendre]`, « Pris » sur la prise de la course ; écran : prise de la course, aucun « en attente » | `TriathlonDecisionRulesTest` « QA BUG-221 - paused in the run… » | OK |
+| Q-221-5 | Frise pendant la course : prochaine prise = celle de la course ; la perle du vélo `FIRED` reste « en cours » (ambre), comme toute prise notifiée sans réponse (068) | `TriathlonDecisionRulesTest` « QA BUG-221 - timeline in the run… » | OK (constat signalé, choix de design si besoin) |
+| Q-221-6 | Notification « Prises » du rappel du vélo encore dans le volet pendant la course : son « Pris » marque la prise du vélo seulement (intent), retirée au premier rappel de la course | lecture | OK, pas gênant (à garder) |
+| Q-222-1 | Pause en T2 avec la prise du vélo due : `[Pris, Sauté, Reprendre]` sur la prise du vélo | `TriathlonDecisionRulesTest` « QA BUG-222 - paused in T2… » | OK |
+| Q-222-2 | Rafraîchissement ≤ 30 s au passage automatique après une relance du service par Android (`START_STICKY`, état pas encore chargé) | lecture de code | **KO mineur : BUG-223** (`segmentTick` jamais reprogrammé dans ce processus) |
+| Q-221-222 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 837 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+### 149.4 BUG-223 (11/12/2026, developpeur)
+Relance du service par Android (`START_STICKY`, intent nul, nouveau processus, état pas encore relu) : `segmentTick` est programmé aussi quand l'état est `null` ; il attend alors sans rien publier, puis rafraîchit un triathlon, s'arrête pour une séance simple ou quand le service a été arrêté (aucune séance). Toujours retiré avant d'être reposté.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| T-223-1 | Triathlon en cours, service relancé avec intent nul, `live.value == null` ⇒ après relecture, notification refaite à 30 s puis à 60 s | `LiveSessionServiceRestartTest` | rouge avant (« notification refaite dans les 30 s »), vert après |
+| T-223-2 | Triathlon, plusieurs `onStartCommand` ⇒ un seul rafraîchissement en attente | `LiveSessionServiceRestartTest` | vert (non-régression) |
+| T-223-3 | Séance simple relancée ⇒ aucun rafraîchissement périodique (30 s, 120 s) | `LiveSessionServiceRestartTest` | vert |
+| T-223-4 | Aucune séance en cours ⇒ service arrêté (`running` faux, `stopService`), rien de refait, plus aucune tâche sur le fil principal | `LiveSessionServiceRestartTest` | vert |
+| T-223 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 841 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+À revérifier sur le S25 : voir « Comment tester » de la fiche BUG-223 (`adb shell am crash` pendant le vélo).
+
+#### 149.4 bis BUG-223 — revue + QA (11/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-223-1 | Triathlon relancé puis séance arrêtée ⇒ rafraîchissement éteint de lui-même (`running` faux), aucune tâche restante | `LiveSessionServiceRestartTest` | OK |
+| Q-223-2 | Triathlon relancé puis service détruit (séance en cours) ⇒ `onDestroy` retire `segmentTick` | `LiveSessionServiceRestartTest` | OK |
+| Q-223-3 | État `null` service en marche (relecture sans publication) ⇒ attente sans rien publier, un seul passage en attente ≤ 30 s | `LiveSessionServiceRestartTest` | OK (boucle à 30 s assumée, sans wakelock) |
+| Q-223 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 844 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |

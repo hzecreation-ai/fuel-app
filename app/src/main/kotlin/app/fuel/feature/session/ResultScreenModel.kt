@@ -60,7 +60,16 @@ enum class CapOrigin {
     SPORT_TRAINED_GUT_WITHOUT_EFFECT,
 
     /** Plafond de la méthode de calcul, plus bas que celui du sport. */
-    METHOD
+    METHOD,
+
+    /** Triathlon (ticket 085-d1) : plafond du format court (`MultisportParameters.shortFormatMaxCarbsGramsPerHour`). */
+    TRI_SHORT_FORMAT,
+
+    /** Triathlon : plafond de la course du triathlon, « intestin entraîné » non coché. */
+    TRI_RUN,
+
+    /** Triathlon : plafond de la course du triathlon relevé par « intestin entraîné ». */
+    TRI_RUN_TRAINED
 }
 
 /**

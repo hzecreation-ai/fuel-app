@@ -37,6 +37,7 @@ object ReminderNotifications {
     private const val INTAKE_NOTIFICATION_BASE = 10_000
     private const val INTAKE_NOTIFICATION_RANGE = 100_000
     private const val OPEN_APP_REQUEST_CODE = 1
+    private const val MS_PER_MINUTE = 60_000L
     private val VIBRATION = longArrayOf(0, 400, 200, 400)
 
     fun reminderNotificationId(key: String): Int =
@@ -161,26 +162,40 @@ object ReminderNotifications {
         val session = snapshot.session
         val paused = session.status == SessionStatus.PAUSED
         val next = snapshot.nextReminder(nowWallMs)
-        val title = when {
-            paused -> context.getString(R.string.live_paused)
-
-            next == null -> context.getString(R.string.live_done)
-
-            else -> context.getString(
+        val nextText = if (next == null) {
+            context.getString(R.string.live_done)
+        } else {
+            context.getString(
                 R.string.live_next,
                 DateFormat.getTimeInstance(DateFormat.SHORT)
                     .format(Date(ReminderPlan.plannedWallMs(session, next.offsetSec))),
                 next.title
             )
         }
-        builder
-            .setContentTitle(title)
-            .setContentText(context.getString(R.string.live_text, SessionFormat.number(snapshot.realizedCarbsG)))
+        val timeline = snapshot.timeline
+        if (timeline != null) {
+            // Ticket 085-e : triathlon ; titre = segment en cours et temps passé dedans, texte = prochaine prise (le
+            // chrono système garde le temps total). Pas de cumul de glucides : l'appli prescrit.
+            val title = if (paused) {
+                context.getString(R.string.live_paused)
+            } else {
+                liveSegmentTitle(context, timeline, ReminderPlan.elapsedMs(session, nowWallMs))
+            }
+            builder.setContentTitle(title).setContentText(nextText)
+        } else {
+            val title = if (paused) context.getString(R.string.live_paused) else nextText
+            builder
+                .setContentTitle(title)
+                .setContentText(context.getString(R.string.live_text, SessionFormat.number(snapshot.realizedCarbsG)))
+        }
         if (!paused) {
             builder.setUsesChronometer(true).setShowWhen(true)
                 .setWhen((session.startedAt ?: nowWallMs) + session.pausedTotalMs)
         }
-        snapshot.current?.let { intake ->
+        // BUG-221 / BUG-222 : prise courante à cette heure (triathlon : jamais celle d'un sport dépassé), sans « Pris » /
+        // « Sauté » en natation, T1 et T2 tant que rien n'est dû, comme l'écran (BUG-219). La notification est refaite
+        // au bouton du sport et toutes les 30 s pour un triathlon (`LiveSessionService`), donc au passage automatique.
+        snapshot.decisionAt(nowWallMs)?.let { intake ->
             builder
                 .addAction(
                     0,
@@ -199,6 +214,20 @@ object ReminderNotifications {
             pauseIntent(context, session.id, resume = paused)
         )
         return builder.build()
+    }
+
+    /**
+     * Titre de la notification d'un triathlon en cours : « Vélo · 23 min » (segment et minutes entières passées dedans,
+     * ticket 085-e ; « 1 h 05 » au-delà d'une heure, avis du PO du 11/12/2026).
+     */
+    fun liveSegmentTitle(context: Context, timeline: SegmentTimeline, elapsedMs: Long): String {
+        val segment = timeline.current(elapsedMs)
+        val minutes = (elapsedMs - segment.startMs).coerceAtLeast(0) / MS_PER_MINUTE
+        return context.getString(
+            R.string.live_tri_notification_title,
+            context.getString(segment.labelRes()),
+            SessionFormat.duration(context.resources, minutes.toDouble())
+        )
     }
 
     fun updateLive(context: Context, snapshot: LiveSnapshot?, degraded: Boolean, nowWallMs: Long) {

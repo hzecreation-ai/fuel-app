@@ -101,7 +101,8 @@ data class HydrationResult(
  * 2. Perte sudorale S = base(profil) × f(°C) × f(humidité) × f(intensité) × f(poids) (mL/h).
  *    Natation (`SweatSource.WATER`, ticket 084-b) : S = palier de la température de l'eau, relevé par la combinaison
  *    en eau chaude (`HydrationParameters.waterSweat`) ; l'air n'est ni lu ni contrôlé, pas d'avertissement chaleur.
- * 3. Déficit toléré D = 2 % × poids ; eau nécessaire = max(0, S × durée − D) / durée.
+ * 3. Déficit toléré D = 2 % × poids (vélo et course d'un triathlon : leur part de la marge du triathlon, fournie par
+ *    `MultisportEngine`, ticket 124) ; eau nécessaire = max(0, S × durée − D) / durée.
  * 4. Eau conseillée = min(max(nécessaire, plancher 300), min(plafond 1 200, 0,8 × S)) : **jamais plus que la
  *    perte estimée** — le plancher cède devant cette limite (hyponatrémie, Hew-Butler 2015).
  *    Plafond par prise (ticket 119, natation) : au plus `IntakeWaterCap.maxPerIntakeMl` × arrêts ÷ durée.
@@ -170,9 +171,10 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
             StepUnit.MILLILITERS_PER_HOUR
         )
 
+        // Ticket 124 (moteur v12) : le vélo et la course d'un triathlon reçoivent leur part de la marge du triathlon.
         val allowedDeficit = step(
             StepId.ALLOWED_FLUID_DEFICIT,
-            parameters.allowedBodyMassLossFraction * bodyMass * ML_PER_KG,
+            input.allowedFluidDeficitMl ?: (parameters.allowedBodyMassLossFraction * bodyMass * ML_PER_KG),
             StepUnit.MILLILITERS
         )
         val needed = step(

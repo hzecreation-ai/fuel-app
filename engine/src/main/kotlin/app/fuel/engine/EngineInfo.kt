@@ -78,5 +78,21 @@ package app.fuel.engine
  *   plus tard 15 min avant, `CarbSnackAdvice.latestMinutesBefore`) ; réglages d'échéancier par segment (vélo 15 / 0
  *   min). Nouveau bloc sérialisé `multisport` ([MultisportParameters], valeurs [P] / [F] du PO, défaut au constructeur).
  *   Séances simples **inchangées** (corpus v9 rejoué avec `parameters-v9.json`, seule exception `engineVersion`).
+ * - 11 : perte de poids attendue cumulée du triathlon (ticket 123 ; décision du porteur du 10/12/2026, revue du PO du
+ *   085-d1, point 4) — `MultisportResult.expectedBodyMassLoss` : somme des pertes attendues de la natation (sans
+ *   boisson), de T1 et T2 (sans boisson, sueur du segment suivant) et du vélo et de la course (sueur − eau prévue),
+ *   rapportée au poids ; `EXPECTED_LOSS_ABOVE_TARGET` émis une fois pour le triathlon (`hydrationWarnings`) au-delà du
+ *   seuil commun (`hydration.allowedBodyMassLossFraction`, 2 %), retiré des segments vélo et course. Formule seulement :
+ *   **aucun paramètre** ni valeur par défaut ne change. Séances simples **inchangées** (`cases.jsonl` v11 = v10 à
+ *   `engineVersion` près).
+ * - 12 : marge d'eau de 2 % partagée sur tout le triathlon (ticket 124 ; décision du porteur du 10/12/2026, revue du PO
+ *   du ticket 123, § 2) — `MultisportResult.sharedFluidDeficit` : 2 % du poids − perte de la natation − perte des
+ *   transitions, le reste réparti entre vélo et course au prorata de leur sueur estimée et donné comme déficit toléré
+ *   de leur calcul d'eau (étape `ALLOWED_FLUID_DEFICIT` du segment) ; reste ≤ 0 : eau au plafond. Garde-fous de l'eau
+ *   inchangés. Séances simples **inchangées**
+ *   (`cases.jsonl` v12 = v11 à `engineVersion` près).
+ *   Puis (recette PO du ticket 124, décision du porteur du 10/12/2026, avant toute publication du v12) : eau de la course
+ *   du triathlon ≤ `multisport.runMaxWaterMlPerHour` (800 mL/h, **nouveau paramètre**, `parameters-v11.json` figé
+ *   avant), le surplus reporté sur le vélo dans ses garde-fous.
  */
-const val ENGINE_VERSION: Int = 10
+const val ENGINE_VERSION: Int = 12

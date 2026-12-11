@@ -17,7 +17,7 @@ class MethodFactsTest {
     @Test
     fun `engine version is the current one`() {
         assertEquals(ENGINE_VERSION, facts.engineVersion)
-        assertEquals(10, facts.engineVersion)
+        assertEquals(12, facts.engineVersion)
     }
 
     @Test

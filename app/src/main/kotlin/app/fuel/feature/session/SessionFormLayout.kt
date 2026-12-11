@@ -70,7 +70,8 @@ internal object SessionFormLayout {
         if (state.edit.unavailable != null || state.edit.deleted || state.autoCalculating || state.edit.loading) {
             return false
         }
-        val recalculated = state.calculation != null && state.saveStatus == SaveStatus.CHANGED
-        return form != state.pristineForm || recalculated
+        val recalculated = state.hasResult && state.saveStatus == SaveStatus.CHANGED
+        // Ticket 085-d1 : saisie d'un triathlon modifiée (format, segments, transitions).
+        return form != state.pristineForm || state.triathlon?.changed == true || recalculated
     }
 }

@@ -44,11 +44,18 @@ object WavyTimelineModel {
     private const val MS_PER_SECOND = 1_000L
     private const val SECONDS_PER_MINUTE = 60.0
 
-    /** État de la frise pour [session] et ses [intakes] à l'heure murale [nowMs]. */
-    fun of(session: SessionEntity, intakes: List<ScheduledIntakeEntity>, nowMs: Long): TimelineState {
+    /**
+     * État de la frise pour [session] et ses [intakes] à l'heure murale [nowMs] ; [current] : prise courante de l'écran
+     * (triathlon, BUG-221 : jamais une prise d'un sport dépassé), sinon `ReminderPlan.current`.
+     */
+    fun of(
+        session: SessionEntity,
+        intakes: List<ScheduledIntakeEntity>,
+        nowMs: Long,
+        current: ScheduledIntakeEntity? = ReminderPlan.current(intakes)
+    ): TimelineState {
         val durationSec = session.durationMin * SECONDS_PER_MINUTE
         val ordered = intakes.sortedWith(compareBy({ it.plannedOffsetSec }, { it.id }))
-        val current = ReminderPlan.current(intakes)
         val elapsedSec = ReminderPlan.elapsedMs(session, nowMs).toDouble() / MS_PER_SECOND
         return TimelineState(
             elapsed = quantize(fraction(elapsedSec, durationSec)),

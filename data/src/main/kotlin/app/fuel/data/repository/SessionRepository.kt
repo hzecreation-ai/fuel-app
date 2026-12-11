@@ -5,6 +5,7 @@ import app.fuel.data.db.dao.SessionDao
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SegmentSchedule
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
@@ -53,8 +54,15 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
      * Historique (HIS-3 CA1, ticket 016) : séances terminées, interrompues, ou prévues et passées sans démarrage ;
      * [sport] `null` = tous ; à partir de [fromMs] (départ réel, sinon prévu) ; plus récentes d'abord.
      */
-    fun history(sport: Sport? = null, fromMs: Long = 0, nowMs: Long = clock()): Flow<List<SessionDetails>> =
-        dao.observeHistory(sport, fromMs, nowMs)
+    fun history(
+        sport: Sport? = null,
+        fromMs: Long = 0,
+        nowMs: Long = clock(),
+        format: SessionFormat? = null
+    ): Flow<List<SessionDetails>> = dao.observeHistory(sport, fromMs, nowMs, format)
+
+    /** Au moins un triathlon enregistré (ticket 085-f, filtre de l'historique). */
+    fun hasMultisport(): Flow<Boolean> = dao.observeHasMultisport()
 
     fun details(sessionId: Long): Flow<SessionDetails?> = dao.observeDetails(sessionId)
 
@@ -87,6 +95,32 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         items: List<PlannedItem> = emptyList(),
         intakes: List<PlannedIntake> = emptyList()
     ): Long {
+        checkMultisport(session, segments)
+        return dao.insertMultisportSessionWithPlan(
+            session,
+            segments,
+            items.toEntities(),
+            intakes.map { it.itemIndex to it.intake }
+        )
+    }
+
+    /**
+     * « Mettre à jour » un triathlon (ticket 085-d1) : comme [updateCalculation], et remplace ses [segments] dans la
+     * même transaction (mêmes contrôles que [createMultisport], `IllegalArgumentException` avant toute écriture). Refusé
+     * pour une séance en cours ou terminée ; jamais de passage d'une séance simple à un triathlon ni l'inverse.
+     */
+    suspend fun updateMultisportCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        resetSchedule: Boolean = false
+    ): SessionUpdateResult {
+        checkMultisport(snapshot, segments)
+        return dao.updateMultisportCalculation(sessionId, snapshot, segments, resetSchedule)
+    }
+
+    /** Contrôles d'une séance multisport et de ses segments (ADR 014 § 1), avant toute écriture. */
+    private fun checkMultisport(session: SessionEntity, segments: List<SessionSegmentEntity>) {
         require(session.format == SessionFormat.MULTISPORT) { "séance multisport attendue : ${session.format}" }
         require(segments.isNotEmpty()) { "séance multisport sans segment" }
         val positions = segments.map { it.position }
@@ -97,12 +131,6 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         segments.firstOrNull { !it.isConsistent() }?.let { segment ->
             throw IllegalArgumentException("segment incohérent en position ${segment.position} : $segment")
         }
-        return dao.insertMultisportSessionWithPlan(
-            session,
-            segments,
-            items.toEntities(),
-            intakes.map { it.itemIndex to it.intake }
-        )
     }
 
     /** Segments de la séance dans l'ordre de leur position (ticket 085-b) ; vide pour une séance simple. */
@@ -110,6 +138,40 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
 
     /** Comme [segments], observé. */
     fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>> = dao.observeSegments(sessionId)
+
+    /**
+     * Séance en cours d'un triathlon (ticket 085-e) : heure de début du segment [position] (epoch ms ; `null` : non
+     * confirmé). `false` si le segment n'existe pas.
+     */
+    suspend fun setSegmentStartedAt(sessionId: Long, position: Int, startedAt: Long?): Boolean =
+        dao.setSegmentStartedAt(sessionId, position, startedAt) > 0
+
+    /** Décale de [byMs] l'heure de début des segments confirmés (reprise après une pause, ticket 085-e). */
+    suspend fun shiftSegmentStarts(sessionId: Long, byMs: Long) {
+        dao.shiftSegmentStarts(sessionId, byMs)
+    }
+
+    /**
+     * Reprise d'un triathlon (ticket 085-e) : séance reprise et débuts de segment confirmés décalés de [pauseMs], en une
+     * transaction.
+     */
+    suspend fun resumeTriathlon(session: SessionEntity, pauseMs: Long) = dao.resumeTriathlon(session, pauseMs)
+
+    /**
+     * Fin d'un triathlon (ticket 085-e), en une transaction : débuts confirmés décalés de la pause finale, prises
+     * [missedIntakeIds] « Non confirmé » (si encore en attente ou notifiées), séance terminée ([session]).
+     */
+    suspend fun finishTriathlon(session: SessionEntity, finalPauseMs: Long, missedIntakeIds: List<Long>) =
+        dao.finishTriathlon(session, finalPauseMs, missedIntakeIds)
+
+    /** Efface l'heure de début de tous les segments (démarrage défait, ticket 085-e). */
+    suspend fun clearSegmentStarts(sessionId: Long) {
+        dao.clearSegmentStarts(sessionId)
+    }
+
+    /** Intervalle et rythme figés de chaque segment au démarrage d'un triathlon (ticket 085-e), en une transaction. */
+    suspend fun freezeSegmentSchedules(sessionId: Long, schedules: Map<Int, SegmentSchedule>) =
+        dao.freezeSegmentSchedules(sessionId, schedules)
 
     /**
      * Remplace la partie à venir du plan (prises `PENDING` et éléments non référencés), avant ou pendant la
@@ -136,6 +198,24 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         intakes.map { it.itemIndex to it.intake },
         intervalMinutes,
         hydrationRhythmMinutes
+    )
+
+    /**
+     * Horaires d'un triathlon (ticket 085-d3) : comme [replaceSchedule], avec l'intervalle et le rythme de chaque segment
+     * ([segmentSchedules] : position du segment → réglages) écrits dans `session_segment`, dans la même transaction ;
+     * ceux de la séance restent `null`. Chaque prise porte son `segmentPosition`. `false` : séance absente, pas un
+     * triathlon, ou plus `DRAFT`/`PLANNED` (BUG-052), rien n'est écrit.
+     */
+    suspend fun replaceMultisportSchedule(
+        sessionId: Long,
+        items: List<PlannedItem>,
+        intakes: List<PlannedIntake>,
+        segmentSchedules: Map<Int, SegmentSchedule>
+    ): Boolean = dao.replaceMultisportSchedule(
+        sessionId,
+        items.toEntities(),
+        intakes.map { it.itemIndex to it.intake },
+        segmentSchedules
     )
 
     suspend fun update(session: SessionEntity) = dao.updateSession(session)

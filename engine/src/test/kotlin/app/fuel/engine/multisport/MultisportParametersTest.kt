@@ -28,6 +28,8 @@ class MultisportParametersTest {
         assertEquals(30.0, p.shortFormatNoCarbsMaxSegmentMinutes)
         assertEquals(10.0, p.catchUpSurplusWarningGrams)
         assertEquals(15.0, p.snackLatestMinutesBefore)
+        // Ticket 124 (recette PO, décision du porteur du 10/12/2026) : eau de la course du triathlon.
+        assertEquals(800.0, p.runMaxWaterMlPerHour)
     }
 
     @Test
@@ -48,6 +50,8 @@ class MultisportParametersTest {
         assertThrows(IllegalArgumentException::class.java) {
             MultisportParameters(shortFormatNoCarbsMaxTotalMinutes = 200.0)
         }
+        assertThrows(IllegalArgumentException::class.java) { MultisportParameters(runMaxWaterMlPerHour = 0.0) }
+        assertThrows(IllegalArgumentException::class.java) { MultisportParameters(runMaxWaterMlPerHour = Double.NaN) }
         // Fenêtres du vélo plus longues que la durée maximale de l'échéancier.
         assertThrows(IllegalArgumentException::class.java) {
             EngineParameters(

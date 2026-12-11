@@ -15,6 +15,7 @@ import app.fuel.engine.multisport.MultisportFixtures.run
 import app.fuel.engine.multisport.MultisportFixtures.success
 import app.fuel.engine.multisport.MultisportFixtures.swim
 import app.fuel.engine.multisport.MultisportFixtures.triathlon
+import app.fuel.engine.multisport.MultisportFixtures.withShare
 import app.fuel.engine.session.AirConditions
 import app.fuel.engine.session.Athlete
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -145,11 +146,31 @@ class MultisportTotalCapTest {
         val hot = AirConditions(temperatureCelsius = 35.0, relativeHumidityPercent = 80.0)
         val athlete = Athlete(sweatProfile = SweatProfile.HEAVY, bodyMassKg = 90.0)
         val input = triathlon(80.0, 5.0, 300.0, 3.0, 240.0, athlete = athlete, air = hot)
-        val result = success(input)
+        // Plafond d'eau de la course du triathlon (800 mL/h, ticket 124) relevé à 1 200 : seul le plafond par segment agit.
+        val parameters = EngineParameters.DEFAULT.copy(
+            multisport = MultisportParameters(runMaxWaterMlPerHour = 1_200.0)
+        )
+        val result = success(input, parameters)
         val max = EngineParameters.DEFAULT.hydration.maxWaterMlPerHour
         for (segment in listOf(result.bike, result.run)) {
-            val simple = alone(if (segment.leg == MultisportLeg.BIKE) input.bike else input.run)
-            assertEquals(simple.hydration, segment.result.hydration)
+            val segmentInput = if (segment.leg == MultisportLeg.BIKE) input.bike else input.run
+            val simple = alone(segmentInput, parameters)
+            val margin = result.sharedFluidDeficit
+            val shared = withShare(
+                segmentInput,
+                if (segment.leg == MultisportLeg.BIKE) margin.bikeMl else margin.runMl,
+                parameters
+            )
+            // Ticket 123 : sans la perte attendue, jugée sur le triathlon entier ; ticket 124 : avec la part de la marge.
+            assertEquals(
+                shared.hydration.copy(
+                    warnings = shared.hydration.warnings - WarningCode.EXPECTED_LOSS_ABOVE_TARGET
+                ),
+                segment.result.hydration
+            )
+            // Eau au plafond dans les deux cas : la même que la séance simple.
+            assertEquals(simple.hydration.values, segment.result.hydration.values)
+            assertTrue(WarningCode.EXPECTED_LOSS_ABOVE_TARGET in simple.hydration.warnings)
             assertEquals(max, segment.result.hydration.values.waterMlPerHour, delta)
             assertTrue(WarningCode.WATER_CAPPED_AT_MAX in segment.result.hydration.warnings)
         }

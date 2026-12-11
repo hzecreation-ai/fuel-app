@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Ticket 085-d3 : écran Horaires d'un triathlon, une section par segment. Textes de la maquette 085-triathlon.md § 6,
+    avec les corrections du PO (docs/revues/2026-12-10-085d-po.md, `schedule_tri_bike_bounds`, `schedule_tri_run_bounds`)
+    et de la revue des points du 085-d1 (point 1, `schedule_tri_nothing_drink`). Tutoiement ; aucun nom de marque.
+-->
+<resources>
+    <!-- Titre d'une section : nom du segment et sa règle. -->
+    <string name="schedule_tri_section_nothing">%1$s · rien pendant</string>
+    <string name="schedule_tri_section_every">%1$s · toutes les %2$d min</string>
+    <string name="schedule_tri_section_times">%1$s – %2$s</string>
+    <string name="schedule_tri_leg_swim">Natation</string>
+    <string name="schedule_tri_leg_t1">T1</string>
+    <string name="schedule_tri_leg_bike">Vélo</string>
+    <string name="schedule_tri_leg_t2">T2</string>
+    <string name="schedule_tri_leg_run">Course</string>
+    <string name="schedule_tri_leg_bike_lower">vélo</string>
+    <string name="schedule_tri_leg_run_lower">course</string>
+
+    <!-- Règles et bornes du segment, lues dans ses réglages d'échéancier. -->
+    <string name="schedule_tri_swim_text">Rien à prendre ni à boire en nageant.</string>
+    <string name="schedule_tri_bike_bounds">Premiers glucides à %1$s, %2$d min après le départ du vélo. Une prise reste possible jusqu\'à la fin du vélo.</string>
+    <string name="schedule_tri_run_bounds">Pas de glucides les %1$d premières ni les %2$d dernières minutes.</string>
+    <string name="schedule_tri_nothing_drink">Pas de glucides : bois selon ta soif (repère : %1$s mL).</string>
+    <string name="schedule_tri_nothing_at_all">Rien à prendre : bois selon ta soif.</string>
+    <string name="schedule_tri_no_plan">Aucun produit prévu ici : compose d\'abord le ravito de ce segment pour placer les prises.</string>
+
+    <!-- Prises du segment. -->
+    <string name="schedule_tri_after_segment">après %1$s de %2$s</string>
+    <string name="schedule_tri_out_of_segment">Hors de ce segment : choisis une heure entre %1$s et %2$s.</string>
+    <string name="schedule_tri_add_for">Ajouter une prise : %1$s</string>
+    <string name="schedule_tri_regenerate_for">Recalculer les horaires : %1$s</string>
+    <string name="schedule_tri_drink_title">Boisson · %1$s</string>
+
+    <!-- Bandes de la frise (étiquette seulement si la bande fait 40 dp ou plus). -->
+    <string name="schedule_tri_band_swim">Nage</string>
+    <string name="schedule_tri_band_t1">T1</string>
+    <string name="schedule_tri_band_bike">Vélo</string>
+    <string name="schedule_tri_band_t2">T2</string>
+    <string name="schedule_tri_band_run">Course</string>
+</resources>

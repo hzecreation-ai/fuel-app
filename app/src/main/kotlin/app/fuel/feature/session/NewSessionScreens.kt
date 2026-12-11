@@ -124,6 +124,7 @@ fun NewSessionRoute(
     // Position de défilement de la saisie gardée au retour du résultat (R14).
     val formScroll = rememberScrollState()
     val calculation = state.calculation
+    val triathlonCalculation = state.triathlon?.calculation
     // Ticket 023, CA6 : séance supprimée ⇒ on quitte le parcours.
     LaunchedEffect(edit.deleted) { if (edit.deleted) onDeleted() }
     SessionEditDialogs(
@@ -162,7 +163,25 @@ fun NewSessionRoute(
             onBack = viewModel::closeIntervals
         )
 
-        state.step == SessionStep.RESULT && calculation != null -> ResultContent(
+        // Ticket 085-d1 : triathlon (résultat, détail), saisie dans le formulaire commun.
+        state.step == SessionStep.RESULT && triathlonCalculation != null -> TriathlonResultContent(
+            calculation = triathlonCalculation,
+            saveStatus = state.saveStatus,
+            saving = state.saving,
+            onBack = onBack,
+            onDetail = viewModel::showDetail,
+            onSave = viewModel::save,
+            onEditParameters = viewModel::editParameters,
+            startAtMillis = state.calculationStartAtMillis,
+            scheduleReset = edit.scheduleReset,
+            // Ticket 085-d2 : ravito par segment, une fois le triathlon enregistré.
+            onCompose = state.savedSessionId?.let { id -> onCompose?.let { compose -> { compose(id) } } }
+        )
+
+        state.step == SessionStep.DETAIL && triathlonCalculation != null ->
+            TriathlonDetailContent(triathlonCalculation, onBack = onBack)
+
+        state.triathlon == null && state.step == SessionStep.RESULT && calculation != null -> ResultContent(
             calculation = calculation,
             saveStatus = state.saveStatus,
             saving = state.saving,
@@ -180,7 +199,8 @@ fun NewSessionRoute(
             today = viewModel.today
         )
 
-        state.step == SessionStep.DETAIL && calculation != null -> DetailContent(calculation, onBack = onBack)
+        state.triathlon == null && state.step == SessionStep.DETAIL && calculation != null ->
+            DetailContent(calculation, onBack = onBack)
 
         else -> SessionFormContent(
             state = state,
@@ -200,7 +220,16 @@ fun NewSessionRoute(
                 onUseFtp = viewModel::useIntervalsFtp
             ),
             // Ticket 023, CA6 : séance enregistrée ⇒ « Supprimer la séance » (avec confirmation).
-            onDelete = viewModel::requestDelete.takeIf { state.savedRecord != null && !state.saving }
+            onDelete = viewModel::requestDelete.takeIf { state.savedSessionId != null && !state.saving },
+            triathlonActions = TriathlonActions(
+                onSelect = { viewModel.selectTriathlon() },
+                onFormat = viewModel::chooseTriathlonFormat,
+                onToggle = viewModel::toggleTriathlonLeg,
+                onLeg = viewModel::editTriathlonLeg,
+                onTransition = viewModel::setTriathlonTransition,
+                onConfirmReplace = viewModel::confirmTriathlonReplace,
+                onDismissReplace = viewModel::dismissTriathlonReplace
+            )
         )
     }
 }
@@ -259,9 +288,12 @@ fun SessionFormContent(
     scrollState: ScrollState = rememberScrollState(),
     weatherActions: WeatherActions = WeatherActions(),
     intervalsActions: IntervalsActions = IntervalsActions(),
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    triathlonActions: TriathlonActions = TriathlonActions()
 ) {
     val targets = remember { FieldTargets() }
+    // Ticket 085-d1 : format demandé sur une saisie modifiée, confirmation avant de la remplacer.
+    state.triathlon?.replaceTarget?.let { TriathlonReplaceDialog(it, triathlonActions) }
     // BUG-054 : écran bloqué pendant le calcul (champs, choix, météo, Intervals.icu, suppression) ; le retour reste.
     val enabled = !state.calculating
     // « Calculer » refusé : défiler jusqu'au premier champ en erreur et lui donner le focus ; à défaut (erreur
@@ -294,7 +326,17 @@ fun SessionFormContent(
             verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
             modifier = Modifier.padding(top = FuelDimens.gridUnit, bottom = FuelDimens.blockGap)
         ) {
-            FormFields(state, form, targets, enabled, onEdit, onSport, weatherActions, intervalsActions)
+            FormFields(
+                state,
+                form,
+                targets,
+                enabled,
+                onEdit,
+                onSport,
+                weatherActions,
+                intervalsActions,
+                triathlonActions
+            )
         }
     }
 }
@@ -330,9 +372,12 @@ private fun FormFields(
     onEdit: ((SessionForm) -> SessionForm) -> Unit,
     onSport: (Sport) -> Unit,
     weatherActions: WeatherActions,
-    intervalsActions: IntervalsActions
+    intervalsActions: IntervalsActions,
+    triathlonActions: TriathlonActions
 ) {
     val errors = FieldErrors(state, form)
+    // Ticket 085-d1 : triathlon, format et enchaînement à la place du sport, de la durée et de l'intensité.
+    val tri = state.triathlon
 
     @Composable
     fun field(
@@ -359,22 +404,13 @@ private fun FormFields(
     )
 
     // Choisir une autre séance Intervals.icu remplacerait la séance modifiée : pas proposé en modification (023).
-    if (!state.edit.editing) IntervalsFormSection(state.intervals, state.profile, intervalsActions, enabled)
+    if (!state.edit.editing && tri == null) {
+        IntervalsFormSection(state.intervals, state.profile, intervalsActions, enabled)
+    }
 
-    SectionHeader(stringResource(R.string.session_sport))
-    ChoiceGroup(
-        options = SPORTS.map { sport ->
-            ChoiceOption(sport, stringResource(sport.labelRes()), icon = sport.iconRes(), enabled = enabled)
-        },
-        selected = form.sport,
-        onSelect = onSport,
-        variant = ChoiceGroupVariant.Prominent,
-        // Maquette 084-a § 1 : 4 tuiles sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %.
-        layout = ChoiceGroupLayout.Tiles
-    )
-
-    // Sport d'eau (ticket 084-e) : lieu de nage et ravitaillement prévu.
-    WaterVenueSection(form, enabled, onEdit)
+    // Ticket 085-d4 : le groupe Sport porte la tuile « Triathlon » ; le format suit pour un triathlon.
+    SportSection(state, form, enabled, onEdit, onSport, triathlonActions.onSelect)
+    if (tri != null) TriathlonFormatSection(tri, enabled, triathlonActions)
 
     SectionHeader(stringResource(R.string.session_start))
     val date = form.startDate
@@ -411,65 +447,27 @@ private fun FormFields(
         ).takeIf { form.startTimeDefaulted }
     )
 
-    SectionHeader(stringResource(R.string.session_duration))
-    FieldPair(
-        first = { modifier ->
-            field(
-                SessionField.DURATION,
-                form.durationHoursText,
-                { text -> onEdit { it.copy(durationHoursText = text) } },
-                R.string.session_duration_hours,
-                modifier = modifier,
-                keyboardType = KeyboardType.Number,
-                unitRes = R.string.session_form_unit_hours
-            )
-        },
-        second = { modifier ->
-            // La phrase d'erreur de la durée est sous « Heures » ; « Minutes » reçoit le contour (même donnée).
-            FormField(
-                value = form.durationMinutesText,
-                onValueChange = { text -> onEdit { it.copy(durationMinutesText = text) } },
-                label = stringResource(R.string.session_duration_minutes),
-                unit = stringResource(R.string.session_form_unit_minutes),
-                errorOutline = errors.has(SessionField.DURATION),
-                enabled = enabled,
-                keyboardType = KeyboardType.Number,
-                modifier = modifier
-            )
+    if (tri != null) {
+        if (tri.form.formatChosen) TriathlonChainSection(state, tri, enabled, triathlonActions)
+    } else {
+        SingleSessionFields(state, form, errors, enabled, onEdit) {
+                f,
+                value,
+                change,
+                label,
+                modifier,
+                keyboard,
+                ime,
+                help,
+                unit
+            ->
+            field(f, value, change, label, modifier, keyboard, ime, help, unit)
         }
-    )
-    if (form.sport.supportsCourseEstimate) {
-        HelpText(stringResource(R.string.session_duration_trail_help))
-        SectionHeader(stringResource(R.string.session_course))
-        FieldPair(
-            first = { modifier ->
-                field(
-                    SessionField.DISTANCE,
-                    form.distanceText,
-                    { text -> onEdit { it.copy(distanceText = text) } },
-                    R.string.session_distance,
-                    modifier = modifier
-                )
-            },
-            second = { modifier ->
-                field(
-                    SessionField.ELEVATION,
-                    form.elevationText,
-                    { text -> onEdit { it.copy(elevationText = text) } },
-                    R.string.session_elevation,
-                    modifier = modifier,
-                    help = stringResource(R.string.session_elevation_needs_distance).takeIf { form.elevationIgnored }
-                )
-            }
-        )
-    }
-
-    IntensitySection(state, form, onEdit, enabled) { f, value, change, label, help ->
-        field(f, value, change, label, modifier = Modifier.fillMaxWidth(), help = help)
     }
 
     if (form.usesAirWeather) {
-        SectionHeader(stringResource(R.string.session_weather))
+        // Ticket 085-d1 : triathlon, météo saisie une fois pour toute la séance.
+        SectionHeader(stringResource(if (tri != null) R.string.session_tri_weather else R.string.session_weather))
         WeatherBlock(
             weather = state.weather,
             fetchAvailable = state.weatherAvailable,
@@ -540,14 +538,30 @@ private fun FormFields(
         }
     }
 
+    if (tri != null) TriathlonProfileLine(state)
+
     // Erreurs sans champ affiché (ex. FTP du profil) : bloc « À corriger », annoncé à son apparition (BUG-016).
-    val banner = SessionFormLayout.bannerErrors(state.engineErrors, form)
+    // Triathlon (ticket 085-d1) : erreur d'un segment préfixée du segment, erreur commune une seule fois.
+    val resources = LocalResources.current
+    val banner = if (tri != null) {
+        TriathlonFormLayout.bannerErrors(tri.form, tri.errors).map { (leg, error) ->
+            leg?.let {
+                resources.getString(
+                    R.string.session_tri_error_prefix,
+                    resources.getString(it.titleRes()),
+                    error.text(resources)
+                )
+            }
+                ?: error.text(resources)
+        }
+    } else {
+        SessionFormLayout.bannerErrors(state.engineErrors, form).map { it.text(resources) }
+    }
     if (banner.isNotEmpty()) {
-        val resources = LocalResources.current
         InfoBlock(
             variant = InfoBlockVariant.Safety,
             title = stringResource(R.string.session_errors_title),
-            text = banner.joinToString("\n") { it.text(resources) },
+            text = banner.joinToString("\n"),
             modifier = Modifier
                 .bringIntoViewRequester(targets.errorCard)
                 .semantics { liveRegion = LiveRegionMode.Polite }
@@ -555,8 +569,161 @@ private fun FormFields(
     }
 }
 
+/** Choix du groupe Sport : un sport simple, ou la tuile « Triathlon » (ticket 085-d4). */
+private sealed interface SportTile {
+    data class Single(val sport: Sport) : SportTile
+
+    data object Triathlon : SportTile
+}
+
+/**
+ * Sport (4 tuiles inchangées, puis « Triathlon » en pleine largeur, ticket 085-d4, maquette 085-triathlon § 1.1) et lieu
+ * de nage d'une séance simple. On ne passe jamais d'une forme à l'autre en modification ni une fois la séance
+ * enregistrée (mêmes règles que [TriathlonController.enter] et [TriathlonController.leave]) : les tuiles de l'autre
+ * forme sont désactivées, avec une aide sous le groupe.
+ */
 @Composable
-private fun IntensitySection(
+private fun SportSection(
+    state: NewSessionUiState,
+    form: SessionForm,
+    enabled: Boolean,
+    onEdit: ((SessionForm) -> SessionForm) -> Unit,
+    onSport: (Sport) -> Unit,
+    onTriathlon: () -> Unit
+) {
+    val tri = state.triathlon
+    val lockedToTriathlon = tri != null && (state.edit.editing || tri.savedRecord != null)
+    val lockedToSingle = tri == null && (state.edit.editing || state.savedRecord != null)
+    SectionHeader(stringResource(R.string.session_sport))
+    ChoiceGroup(
+        options = SPORTS.map { sport ->
+            ChoiceOption<SportTile>(
+                SportTile.Single(sport),
+                stringResource(sport.labelRes()),
+                icon = sport.iconRes(),
+                enabled = enabled && !lockedToTriathlon
+            )
+        },
+        selected = if (tri != null) SportTile.Triathlon else SportTile.Single(form.sport),
+        onSelect = { tile ->
+            when (tile) {
+                is SportTile.Single -> onSport(tile.sport)
+                SportTile.Triathlon -> onTriathlon()
+            }
+        },
+        variant = ChoiceGroupVariant.Prominent,
+        // Maquette 084-a § 1 : 4 tuiles sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %.
+        layout = ChoiceGroupLayout.Tiles,
+        wide = ChoiceOption(
+            SportTile.Triathlon,
+            stringResource(R.string.sport_triathlon),
+            icon = R.drawable.ic_sport_triathlon,
+            enabled = enabled && !lockedToSingle
+        ),
+        wideSubtitle = stringResource(R.string.session_triathlon_subtitle)
+    )
+    when {
+        lockedToTriathlon -> HelpText(stringResource(R.string.session_triathlon_locked_to_single))
+        lockedToSingle -> HelpText(stringResource(R.string.session_triathlon_locked_to_multi))
+    }
+
+    // Sport d'eau (ticket 084-e) : lieu de nage et ravitaillement prévu ; aucun pour un triathlon.
+    if (tri == null) WaterVenueSection(form, enabled, onEdit)
+}
+
+/** Durée, parcours et intensité d'une séance simple (inchangés ; un triathlon a ses segments, ticket 085-d1). */
+@Composable
+private fun SingleSessionFields(
+    state: NewSessionUiState,
+    form: SessionForm,
+    errors: FieldErrors,
+    enabled: Boolean,
+    onEdit: ((SessionForm) -> SessionForm) -> Unit,
+    render: @Composable (
+        SessionField,
+        String,
+        (String) -> Unit,
+        Int,
+        Modifier,
+        KeyboardType,
+        ImeAction,
+        String?,
+        Int?
+    ) -> Unit
+) {
+    @Composable
+    fun field(
+        f: SessionField,
+        value: String,
+        onValueChange: (String) -> Unit,
+        @StringRes labelRes: Int,
+        modifier: Modifier = Modifier,
+        keyboardType: KeyboardType = KeyboardType.Decimal,
+        imeAction: ImeAction = ImeAction.Next,
+        help: String? = null,
+        @StringRes unitRes: Int? = null
+    ) = render(f, value, onValueChange, labelRes, modifier, keyboardType, imeAction, help, unitRes)
+
+    SectionHeader(stringResource(R.string.session_duration))
+    FieldPair(
+        first = { modifier ->
+            field(
+                SessionField.DURATION,
+                form.durationHoursText,
+                { text -> onEdit { it.copy(durationHoursText = text) } },
+                R.string.session_duration_hours,
+                modifier = modifier,
+                keyboardType = KeyboardType.Number,
+                unitRes = R.string.session_form_unit_hours
+            )
+        },
+        second = { modifier ->
+            // La phrase d'erreur de la durée est sous « Heures » ; « Minutes » reçoit le contour (même donnée).
+            FormField(
+                value = form.durationMinutesText,
+                onValueChange = { text -> onEdit { it.copy(durationMinutesText = text) } },
+                label = stringResource(R.string.session_duration_minutes),
+                unit = stringResource(R.string.session_form_unit_minutes),
+                errorOutline = errors.has(SessionField.DURATION),
+                enabled = enabled,
+                keyboardType = KeyboardType.Number,
+                modifier = modifier
+            )
+        }
+    )
+    if (form.sport.supportsCourseEstimate) {
+        HelpText(stringResource(R.string.session_duration_trail_help))
+        SectionHeader(stringResource(R.string.session_course))
+        FieldPair(
+            first = { modifier ->
+                field(
+                    SessionField.DISTANCE,
+                    form.distanceText,
+                    { text -> onEdit { it.copy(distanceText = text) } },
+                    R.string.session_distance,
+                    modifier = modifier
+                )
+            },
+            second = { modifier ->
+                field(
+                    SessionField.ELEVATION,
+                    form.elevationText,
+                    { text -> onEdit { it.copy(elevationText = text) } },
+                    R.string.session_elevation,
+                    modifier = modifier,
+                    help = stringResource(R.string.session_elevation_needs_distance).takeIf { form.elevationIgnored }
+                )
+            }
+        )
+    }
+
+    IntensitySection(state, form, onEdit, enabled) { f, value, change, label, help ->
+        field(f, value, change, label, modifier = Modifier.fillMaxWidth(), help = help)
+    }
+}
+
+@Composable
+internal fun IntensitySection(
     state: NewSessionUiState,
     form: SessionForm,
     onEdit: ((SessionForm) -> SessionForm) -> Unit,
@@ -639,7 +806,7 @@ private fun IntensitySection(
 
 /** Deux champs côte à côte (largeurs égales) ; empilés au-delà de 130 % de police (CA4), aucun libellé coupé. */
 @Composable
-private fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+internal fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
     if (SessionFormLayout.stacksFields(LocalDensity.current.fontScale)) {
         Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
             first(Modifier.fillMaxWidth())
@@ -665,14 +832,14 @@ internal fun HelpText(text: String, modifier: Modifier = Modifier) {
 }
 
 @StringRes
-private fun IntensityMode.labelRes(): Int = when (this) {
+internal fun IntensityMode.labelRes(): Int = when (this) {
     IntensityMode.IF -> R.string.session_mode_if
     IntensityMode.POWER_VI -> R.string.session_mode_power
     IntensityMode.RPE -> R.string.session_mode_rpe
     IntensityMode.LEVEL -> R.string.session_mode_level
 }
 
-private fun IntensityLevel.textRes(): Pair<Int, Int> = when (this) {
+internal fun IntensityLevel.textRes(): Pair<Int, Int> = when (this) {
     IntensityLevel.VERY_EASY -> R.string.level_very_easy to R.string.level_very_easy_help
     IntensityLevel.EASY -> R.string.level_easy to R.string.level_easy_help
     IntensityLevel.TEMPO -> R.string.level_tempo to R.string.level_tempo_help
@@ -682,7 +849,7 @@ private fun IntensityLevel.textRes(): Pair<Int, Int> = when (this) {
 
 /** Champ numérique du kit : « Suivant » passe au champ d'après, « OK » ferme le clavier. */
 @Composable
-private fun FormField(
+internal fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

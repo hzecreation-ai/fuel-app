@@ -1,9 +1,13 @@
 package app.fuel.engine.multisport
 
+import app.fuel.engine.CalcStep
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
+import app.fuel.engine.StepId
+import app.fuel.engine.StepUnit
+import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.session.SessionAdvice
@@ -91,6 +95,11 @@ enum class CarbAdjustment {
  *   était, ajouté à la fin sinon) ; `SHORT_SESSION_NO_INTAKE` (« la méthode donne 0 g/h ») retiré si la cible finale
  *   est positive ; les autres avertissements du segment seul sont gardés. Les règles du triathlon appliquées sont dans
  *   [adjustments].
+ *
+ * **Eau et sodium du segment (ticket 123)** : ceux du segment seul, sauf `EXPECTED_LOSS_ABOVE_TARGET`, retiré du vélo et
+ * de la course : la perte de poids attendue est jugée sur le triathlon entier ([MultisportResult.expectedBodyMassLoss],
+ * [MultisportResult.hydrationWarnings]). L'étape `EXPECTED_BODY_MASS_LOSS` et la valeur `expectedBodyMassLossPercent`
+ * du segment restent celles du segment seul.
  * @property schedule réglages effectifs de l'échéancier du segment : `scheduleFor(sport)` dont seules les fenêtres sans
  * glucides changent (vélo : `multisport.bikeNoCarbFirstMinutes` / `bikeNoCarbLastMinutes`). L'écran Horaires, la séance
  * en cours et les rappels d'un triathlon lisent ces réglages, jamais `scheduleFor(session.sport)`.
@@ -143,6 +152,92 @@ data class MultisportTotals(
     private val hours: Double get() = durationMinutes / MINUTES_PER_HOUR
 }
 
+/**
+ * Marge d'eau **partagée** sur tout le triathlon (ticket 124, moteur v12 ; décision du porteur du 10/12/2026, revue du PO
+ * du ticket 123, § 2) : une seule perte tolérée de 2 % du poids pour l'effort entier (objectif < 2 % **[F]**, Sawka
+ * 2007 ; Thomas, Erdman, Burke 2016), au lieu de 2 % par segment.
+ * - Marge du triathlon = `hydration.allowedBodyMassLossFraction` × poids ([allowedMl]) − perte de la natation
+ *   ([swimMl], aucune boisson) − perte des transitions ([transitionsMl], aucune boisson, sueur au débit du segment
+ *   suivant) = [remainingMl] (négatif si la natation et les transitions dépassent déjà la marge).
+ * - Le reste, s'il est positif, est réparti entre vélo et course **au prorata de la sueur estimée** de chaque segment
+ *   (débit × durée) **[P]** : [bikeMl], [runMl]. Ils deviennent le déficit toléré du segment (étape
+ *   `ALLOWED_FLUID_DEFICIT` du vélo et de la course). Reste ≤ 0 : 0 mL chacun, l'eau de chaque segment vise alors son
+ *   plafond.
+ * - Eau de la course au plus [runWaterCapMlPerHour] (800 mL/h **[P]**, borne haute de la fourchette de 0,4 à 0,8 L/h,
+ *   Sawka 2007 ; décision du porteur du 10/12/2026, recette PO du ticket 124) : l'eau de la course au-delà, en mL
+ *   ([movedToBikeMl]), est reportée sur le vélo (sa part baisse d'autant, jamais sous 0) ; la course reçoit le déficit
+ *   qui ramène son eau au plafond. Ce que le vélo ne peut pas boire (ses garde-fous) reste en perte.
+ * - Garde-fous de l'eau inchangés, segment par segment (≤ 80 % de la sueur, ≤ 1 200 mL/h, plafond du sport ; la limite
+ *   liée à la sueur passe avant le plancher de 300 mL/h) : la perte cumulée ne vaut exactement 2 % que s'ils ne lient
+ *   pas ; elle peut être plus basse (plancher) ou plus haute (plafonds, alors averti).
+ *
+ * @property allowedMl perte tolérée sur tout le triathlon (mL ; 1 kg ≈ 1 L).
+ * @property swimMl perte attendue de la natation (mL).
+ * @property transitionsMl perte attendue de T1 + T2 (mL).
+ * @property remainingMl [allowedMl] − [swimMl] − [transitionsMl].
+ * @property bikeShareMl / [runShareMl] part du reste au prorata de la sueur (mL, ≥ 0), avant le plafond de la course.
+ * @property runWaterCapMlPerHour plafond d'eau de la course du triathlon (`multisport.runMaxWaterMlPerHour`).
+ * @property movedToBikeMl eau retirée de la course par ce plafond et reportée sur le vélo (mL, 0 s'il ne lie pas).
+ * @property bikeMl / [runMl] déficit toléré finalement donné au vélo / à la course (mL ; étape `ALLOWED_FLUID_DEFICIT`
+ * du segment) : sans plafond qui lie, leurs parts ; sinon vélo = max(0, part − [movedToBikeMl]), course = (sueur −
+ * plafond) × durée.
+ */
+data class SharedFluidDeficit(
+    val allowedMl: Double,
+    val swimMl: Double,
+    val transitionsMl: Double,
+    val remainingMl: Double,
+    val bikeShareMl: Double,
+    val runShareMl: Double,
+    val runWaterCapMlPerHour: Double,
+    val movedToBikeMl: Double,
+    val bikeMl: Double,
+    val runMl: Double
+) {
+    /**
+     * Étapes lisibles par le détail : `ALLOWED_FLUID_DEFICIT` (mL) du triathlon entier ; la part du vélo et celle de la
+     * course sont l'étape `ALLOWED_FLUID_DEFICIT` de leur segment.
+     */
+    val steps: List<CalcStep>
+        get() = listOf(CalcStep(StepId.ALLOWED_FLUID_DEFICIT, allowedMl, StepUnit.MILLILITERS))
+}
+
+/**
+ * Perte de poids attendue **cumulée** du triathlon (ticket 123, moteur v11 ; objectif < 2 % du poids, Sawka 2007 ;
+ * Thomas, Erdman, Burke 2016). Perte d'un segment sportif (mL) = (sueur estimée − eau prévue) × durée, natation
+ * comprise (aucune boisson pendant la nage) ; transition : aucune boisson, sueur au débit du segment **suivant** (T1 à
+ * celui du vélo, T2 à celui de la course ; règle validée par le PO le 10/12/2026 [P], fiche 123). Perte cumulée
+ * (%) = somme des pertes / poids retenu.
+ *
+ * @property swimMl / [t1Ml] / [bikeMl] / [t2Ml] / [runMl] perte attendue de chaque segment, en mL.
+ * @property totalMl somme des cinq.
+ * @property bodyMassKg poids retenu, celui du vélo (l'adaptateur de l'appli recopie le même poids sur chaque segment).
+ * @property percent perte cumulée, en % du poids.
+ * @property targetPercent seuil = `hydration.allowedBodyMassLossFraction` × 100 (2 %), le même que pour une séance
+ * simple.
+ * @property aboveTarget [percent] au-dessus de [targetPercent] (strictement, même comparaison que la séance simple) ;
+ * alors `EXPECTED_LOSS_ABOVE_TARGET` est dans [MultisportResult.hydrationWarnings].
+ */
+data class ExpectedBodyMassLoss(
+    val swimMl: Double,
+    val t1Ml: Double,
+    val bikeMl: Double,
+    val t2Ml: Double,
+    val runMl: Double,
+    val totalMl: Double,
+    val bodyMassKg: Double,
+    val percent: Double,
+    val targetPercent: Double,
+    val aboveTarget: Boolean
+) {
+    /** Étapes lisibles par le détail : `BODY_MASS` (kg) puis `EXPECTED_BODY_MASS_LOSS` (%, perte cumulée). */
+    val steps: List<CalcStep>
+        get() = listOf(
+            CalcStep(StepId.BODY_MASS, bodyMassKg, StepUnit.KILOGRAMS),
+            CalcStep(StepId.EXPECTED_BODY_MASS_LOSS, percent, StepUnit.PERCENT)
+        )
+}
+
 /** Avertissements propres à la séance multisport. */
 enum class MultisportWarning {
     /** Rattrapage de la natation : surplus abandonné au-delà de `catchUpSurplusWarningGrams` (valeur 5b du PO). */
@@ -157,6 +252,12 @@ enum class MultisportWarning {
  * @property advice conseils avant / après **une seule fois** pour la séance, ceux de la natation lus sur la durée totale
  * (collation au plus tard `snackLatestMinutesBefore` avant le départ) ; jamais l'avertissement « accompagnateur ».
  * @property recovery récupération CAL-3 de la séance (une fois, après la course).
+ * @property expectedBodyMassLoss perte de poids attendue cumulée du triathlon (ticket 123).
+ * @property hydrationWarnings avertissements eau et sodium du **triathlon entier**, émis une fois (ticket 123) :
+ * `EXPECTED_LOSS_ABOVE_TARGET` si [ExpectedBodyMassLoss.aboveTarget]. Ce code n'est jamais dans les avertissements d'un
+ * segment (retiré du vélo et de la course, comme tous ceux de la natation).
+ * @property sharedFluidDeficit marge d'eau de 2 % partagée sur tout le triathlon et sa répartition entre vélo et course
+ * (ticket 124, moteur v12).
  */
 data class MultisportResult(
     val swim: MultisportSegmentResult,
@@ -172,6 +273,9 @@ data class MultisportResult(
     val advice: SessionAdvice,
     val recovery: RecoveryAdvice,
     val warnings: List<MultisportWarning>,
+    val expectedBodyMassLoss: ExpectedBodyMassLoss,
+    val hydrationWarnings: List<WarningCode>,
+    val sharedFluidDeficit: SharedFluidDeficit,
     val engineVersion: Int = ENGINE_VERSION,
     val parameters: EngineParameters = EngineParameters.DEFAULT
 ) {
@@ -180,3 +284,9 @@ data class MultisportResult(
 }
 
 internal const val MINUTES_PER_HOUR = 60.0
+
+/** Millilitres par kilogramme de poids (1 mL d'eau ≈ 1 g). */
+internal const val ML_PER_KG = 1_000.0
+
+/** Pour cent. */
+internal const val PERCENT = 100.0

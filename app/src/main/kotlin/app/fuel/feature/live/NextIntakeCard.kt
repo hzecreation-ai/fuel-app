@@ -93,7 +93,8 @@ internal fun NextIntakeCard(
 
             IntakeCardState.NONE -> {
                 CardTitle(stringResource(R.string.live_no_more), ink)
-                val remaining = (LiveSessionModel.plannedEndMs(session, nowMs) - nowMs).coerceAtLeast(0)
+                val end = LiveSessionModel.plannedEndMs(session, nowMs, ui.plannedDurationMs(nowMs))
+                val remaining = (end - nowMs).coerceAtLeast(0)
                 Text(
                     stringResource(
                         R.string.live_end_in,
@@ -117,7 +118,7 @@ internal fun NextIntakeCard(
             }
 
             IntakeCardState.DUE -> if (current != null) {
-                DueHeader(ui.unanswered, ink, palette.tertiary)
+                DueHeader(ui.unansweredAt(nowMs), ink, palette.tertiary)
                 // CA2 (037) : temps écoulé depuis l'heure prévue, en temps de séance (figé en pause).
                 FigureAndBadges(
                     LiveSessionModel.formatOverdue(LiveSessionModel.overdueMs(session, current, nowMs)),

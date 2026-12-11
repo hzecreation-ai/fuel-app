@@ -5,6 +5,7 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
 import app.fuel.domain.CompanionPlanModel
@@ -13,8 +14,11 @@ import app.fuel.engine.Sport
 import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.session.AfterAdvice
+import app.fuel.reminders.LiveSegment
+import app.fuel.reminders.SegmentTimeline
 import java.time.Clock
 import java.time.LocalDate
+import kotlin.math.roundToLong
 
 /** Situation d'une séance de l'historique. */
 enum class RecordKind {
@@ -168,43 +172,98 @@ object HistoryModel {
     fun recordOf(details: SessionDetails, hydration: HydrationTrack?): SessionRecord {
         val session = details.session
         val kind = kindOf(session)
-        val intakes = details.orderedIntakes()
-        val track = hydration?.takeIf { it.planned }
         val minutes = actualMinutes(session)
-        val fraction = when {
-            // Pas d'estimation de boisson avant la fin de la séance.
-            kind == RecordKind.NOT_STARTED || kind == RecordKind.IN_PROGRESS -> 0.0
+        val drinks = listOfNotNull(
+            hydration?.takeIf { it.planned }?.let { DrinkShare(it, sessionFraction(session, kind, minutes)) }
+        )
+        return recordOf(details, kind, minutes, drinks)
+    }
 
-            session.durationMin > 0 -> (minutes / session.durationMin).coerceIn(0.0, 1.0)
-
-            else -> 0.0
+    /**
+     * Prévu vs réalisé d'un triathlon (BUG-216) : même règle que [recordOf] pour une séance simple, avec la boisson
+     * prévue de **chaque segment** ([hydrationByLeg], position → piste, `LiveReminders.triathlonHydrationOf`) dans le
+     * prévu, et dans le réalisé estimée au rythme prévu du segment sur le temps réellement passé dans ce segment (axe
+     * [SegmentTimeline] de la séance en cours : appuis « Je pars à vélo » / « Je pars courir », passages automatiques,
+     * pauses), bornée à sa durée prévue. Segment introuvable sur l'axe : part de la séance entière, comme une séance
+     * simple. Piste non prévue (segment court, sans boisson) ignorée, comme pour une séance simple.
+     */
+    fun triathlonRecordOf(details: SessionDetails, hydrationByLeg: Map<Int, HydrationTrack>): SessionRecord {
+        val session = details.session
+        val kind = kindOf(session)
+        val minutes = actualMinutes(session)
+        val whole = sessionFraction(session, kind, minutes)
+        val timeline = SegmentTimeline.of(session, details.segments)
+        val elapsedMs = (minutes * MS_PER_MINUTE).roundToLong()
+        val drinks = hydrationByLeg.entries.sortedBy { it.key }.filter { it.value.planned }.map { (position, track) ->
+            val segment = timeline?.segment(position)
+            val fraction = when {
+                !finished(kind) -> 0.0
+                segment == null -> whole
+                else -> segmentFraction(segment, elapsedMs)
+            }
+            DrinkShare(track, fraction)
         }
+        return recordOf(details, kind, minutes, drinks)
+    }
+
+    /** Boisson prévue en continu d'une partie de la séance ([track]) et part faite de cette partie (0 à 1). */
+    private data class DrinkShare(val track: HydrationTrack, val fraction: Double)
+
+    /** Séance terminée ou interrompue : la boisson s'estime seulement après la fin. */
+    private fun finished(kind: RecordKind) = kind != RecordKind.NOT_STARTED && kind != RecordKind.IN_PROGRESS
+
+    /** Part faite de la séance : durée réelle sur durée prévue, bornée ; 0 avant la fin de la séance. */
+    private fun sessionFraction(session: SessionEntity, kind: RecordKind, minutes: Double): Double = when {
+        // Pas d'estimation de boisson avant la fin de la séance.
+        !finished(kind) -> 0.0
+
+        session.durationMin > 0 -> (minutes / session.durationMin).coerceIn(0.0, 1.0)
+
+        else -> 0.0
+    }
+
+    /** Part faite d'un segment : temps passé dedans jusqu'à [elapsedMs] (fin de la séance), sur sa durée prévue. */
+    private fun segmentFraction(segment: LiveSegment, elapsedMs: Long): Double {
+        if (segment.durationMs <= 0L) return 0.0
+        val spent = (minOf(elapsedMs, segment.endMs) - segment.startMs).coerceAtLeast(0L)
+        return (spent.toDouble() / segment.durationMs).coerceIn(0.0, 1.0)
+    }
+
+    private fun recordOf(
+        details: SessionDetails,
+        kind: RecordKind,
+        minutes: Double,
+        drinks: List<DrinkShare>
+    ): SessionRecord {
+        val session = details.session
+        val intakes = details.orderedIntakes()
         // Séance non démarrée : aucun réalisé, quels que soient les statuts (à enregistrer d'abord comme faite).
         val taken = when (kind) {
             RecordKind.NOT_STARTED -> emptyList()
             else -> intakes.filter { it.status == IntakeStatus.TAKEN }
         }
-        fun nutrient(of: (ScheduledIntakeEntity) -> Double, drink: Double, canBeByThirst: Boolean): NutrientRecord {
-            val planned = intakes.sumOf(of) + drink
-            return NutrientRecord(
-                planned = planned,
-                taken = taken.sumOf(of),
-                estimatedDrink = drink * fraction,
-                // Même règle que la séance en cours (décision du 29/11) : sans boisson prévue ni prise qui en apporte,
-                // l'eau et le sodium sont « à la soif ».
-                byThirst = canBeByThirst && track == null && intakes.none { of(it) > 0.0 }
-            )
-        }
+        fun nutrient(
+            of: (ScheduledIntakeEntity) -> Double,
+            drink: (HydrationTrack) -> Double,
+            canBeByThirst: Boolean
+        ): NutrientRecord = NutrientRecord(
+            planned = intakes.sumOf(of) + drinks.sumOf { drink(it.track) },
+            taken = taken.sumOf(of),
+            estimatedDrink = drinks.sumOf { drink(it.track) * it.fraction },
+            // Même règle que la séance en cours (décision du 29/11) : sans boisson prévue ni prise qui en apporte,
+            // l'eau et le sodium sont « à la soif ».
+            byThirst = canBeByThirst && drinks.isEmpty() && intakes.none { of(it) > 0.0 }
+        )
         return SessionRecord(
             session = session,
             kind = kind,
             actualMinutes = minutes,
             intakes = intakes,
-            carbs = nutrient({ it.carbsG }, track?.carbsGrams ?: 0.0, canBeByThirst = false),
-            water = nutrient({ it.waterMl }, track?.totalMl ?: 0.0, canBeByThirst = true),
-            sodium = nutrient({ it.sodiumMg }, track?.sodiumMg ?: 0.0, canBeByThirst = true),
-            hasPlan = intakes.isNotEmpty() || track != null,
-            drinkPlanned = track != null,
+            carbs = nutrient({ it.carbsG }, { it.carbsGrams }, canBeByThirst = false),
+            water = nutrient({ it.waterMl }, { it.totalMl }, canBeByThirst = true),
+            sodium = nutrient({ it.sodiumMg }, { it.sodiumMg }, canBeByThirst = true),
+            hasPlan = intakes.isNotEmpty() || drinks.isNotEmpty(),
+            drinkPlanned = drinks.isNotEmpty(),
             feedback = details.feedback,
             stops = if (session.sport.remindersDuringEffort) emptyList() else CompanionPlanModel.stops(details)
         )
@@ -264,8 +323,33 @@ enum class HistoryPeriod {
     }
 }
 
-/** Filtres de l'historique : [sport] `null` = tous les sports. */
-data class HistoryFilters(val sport: Sport? = null, val period: HistoryPeriod = HistoryPeriod.ALL)
+/**
+ * Filtres de l'historique : [sport] `null` = tous les sports ; [triathlon] (ticket 085-f) = les seuls triathlons,
+ * [sport] alors `null`. Un sport ne retient que les séances simples : un triathlon (dont `session.sport` = vélo)
+ * n'apparaît pas sous « Vélo ».
+ */
+data class HistoryFilters(
+    val sport: Sport? = null,
+    val period: HistoryPeriod = HistoryPeriod.ALL,
+    val triathlon: Boolean = false
+) {
+    /** Option choisie dans la rangée des sports. */
+    val sportChoice: HistorySportChoice get() = HistorySportChoice(sport.takeUnless { triathlon }, triathlon)
+
+    /** Sport demandé à la requête (`null` = tous). */
+    val querySport: Sport? get() = sport.takeUnless { triathlon }
+
+    /** Format demandé à la requête : `MULTISPORT` pour « Triathlon », `SINGLE` pour un sport, `null` pour « Tous ». */
+    val queryFormat: SessionFormat?
+        get() = when {
+            triathlon -> SessionFormat.MULTISPORT
+            sport != null -> SessionFormat.SINGLE
+            else -> null
+        }
+}
+
+/** Option de la rangée des sports de l'historique : « Tous », un sport, ou « Triathlon » (ticket 085-f). */
+data class HistorySportChoice(val sport: Sport? = null, val triathlon: Boolean = false)
 
 /**
  * Saisie du ressenti (HIS-2 CA1, ticket 034) : effort perçu (1–5), forme à la fin (1–5), digestion (1–4), symptômes

@@ -5,20 +5,21 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Générateur du corpus figé (ticket 109). Depuis le ticket 085-c, il écrit le corpus **v10** : `cases.jsonl`
- * ([GoldenCaseFactory.v10] : cas v9 à l'identique, recalculés en v10) et `multisport.jsonl` ([GoldenMultisportFactory] :
- * triathlon) ; les corpus v7, v8 et v9 restent tels qu'ils ont été produits (109, 084-c, 119). **Hors de la suite
+ * Générateur du corpus figé (ticket 109). Depuis le ticket 124, il écrit le corpus **v12** : `cases.jsonl`
+ * ([GoldenCaseFactory.v12] : cas v11 à l'identique, recalculés en v12) et `multisport.jsonl`
+ * ([GoldenMultisportFactory.v12] : triathlon du v11, marge d'eau partagée) ; les corpus v7 à v11 restent tels qu'ils ont
+ * été produits (109, 084-c, 119, 085-c, 123). **Hors de la suite
  * normale** : ignoré sauf si la variable d'environnement `FUEL_GOLDEN_OUT` désigne le dossier où écrire (même mécanisme
  * que `FUEL_CAPTURES_DIR`).
  *
  * Lancé **une seule fois** par corpus (commit noté dans le README du dossier et la fiche du ticket). Ne jamais le
- * relancer pour faire passer `GoldenCorpusV10Test` ou `GoldenMultisportCorpusV10Test` : une régénération exige une
- * décision écrite (fiche de ticket, et ADR si le calcul change volontairement, par exemple `ENGINE_VERSION = 11`). Il
+ * relancer pour faire passer `GoldenCorpusV12Test` ou `GoldenMultisportCorpusV12Test` : une régénération exige une
+ * décision écrite (fiche de ticket, et ADR si le calcul change volontairement, par exemple `ENGINE_VERSION = 13`). Il
  * refuse d'écraser un fichier existant ; après la génération, les empreintes et nombres de cas des tests sont à changer à
  * la main, ce qui se voit en revue.
  *
  * ```sh
- * FUEL_GOLDEN_OUT="$PWD/app/src/test/resources/golden/engine-v10" \
+ * FUEL_GOLDEN_OUT="$PWD/app/src/test/resources/golden/engine-v12" \
  *   ./gradlew :app:testDebugUnitTest --tests app.fuel.domain.golden.GoldenCorpusGenerator --rerun
  * ```
  */
@@ -31,18 +32,18 @@ class GoldenCorpusGenerator {
         val multisportFile = File(out, GoldenResources.MULTISPORT_CASES)
         for (f in listOf(file, multisportFile)) {
             check(!f.exists()) {
-                "$f existe déjà : une régénération exige une décision écrite (fiches 109, 084-c, 119 et 085-c)"
+                "$f existe déjà : une régénération exige une décision écrite (fiches 109, 084-c, 119, 085-c, 123 et 124)"
             }
         }
 
-        val cases = GoldenCaseFactory.v10()
+        val cases = GoldenCaseFactory.v12()
         check(cases.map { it.id }.toSet().size == cases.size) { "identifiants en double" }
         val text = cases.joinToString(separator = "\n", postfix = "\n") { case ->
             GoldenResources.encode(case, GoldenSnapshot.of(case)).also { line ->
                 check("NaN" !in line && "Infinity" !in line) { "valeur non finie dans ${case.id}" }
             }
         }
-        val multisport = GoldenMultisportFactory.all()
+        val multisport = GoldenMultisportFactory.v12()
         check(multisport.map { it.id }.toSet().size == multisport.size) { "identifiants en double (triathlon)" }
         val multisportText = multisport.joinToString(separator = "\n", postfix = "\n") { case ->
             GoldenMultisportResources.encode(case, GoldenMultisportSnapshot.of(case)).also { line ->

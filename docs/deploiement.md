@@ -149,6 +149,49 @@ Caches Actions : 10,4 Go au 08/12 (70 entrées, surtout des copies successives d
 - Secret `GRADLE_ENCRYPTION_KEY` (porteur) : toujours absent ; ~20-30 s par job (cache de configuration).
 - Découper davantage (lint / tests dans des jobs séparés) : à réévaluer une fois le dépôt public, si `build` reste au-dessus de 10 min.
 
+## Site Kerozen (ticket 122)
+
+Le site statique `site/` (contenu : `docs/site.md`) est en ligne sur **https://kerozen.pages.dev**. La politique de confidentialité déclarée dans la Play Console est https://kerozen.pages.dev/confidentialite (ticket 120) : une modification fusionnée mais non publiée laisserait un texte périmé en ligne.
+
+### Hébergement et publication
+- **Cloudflare Pages**, projet `kerozen`, relié au dépôt GitHub par l'**intégration Git** de Cloudflare. Aucun secret Cloudflare côté GitHub, aucun deploy hook, aucun jeton.
+- **Pousser sur `develop` un commit qui touche `site/` publie le site** (en pratique : la fusion d'une PR). C'est une action visible de l'extérieur : accord du porteur, comme pour toute fusion.
+- Réglages du projet (Cloudflare > Workers & Pages > kerozen > Settings > Build), à ne pas modifier sans raison :
+
+| Réglage | Valeur |
+|---|---|
+| Branche de production | `develop` |
+| Déploiements automatiques | activés |
+| Framework preset / commande de build | None / vide |
+| Dossier de sortie (Build output directory) | `site` |
+| **Build watch paths** | **Include = `site/*`**, Exclude vide (le `*` couvre aussi les sous-dossiers) |
+| Previews (branches autres que `develop`) | None |
+| Deploy hooks | aucun |
+
+- **Historique** : jusqu'au 10/12/2026, l'Include des build watch paths était **vide**, ce que Cloudflare comprend comme « ne surveiller aucun chemin » : chaque push était « skipped » (journal limité à « Starting build... ») et seul un « Retry deployment » publiait. Le 10/12/2026, avec l'accord du porteur, l'Include a été réglé sur `site/*` (Exclude laissé vide, rien d'autre changé). Analyse complète : ticket 122.
+- **Comportement attendu** :
+  - push sur `develop` qui touche `site/` : ligne « Production … Success » sans action manuelle ;
+  - push qui ne touche pas `site/` : ligne « skipped », c'est **normal** (pas de build inutile) ;
+  - exception documentée par Cloudflare : un push de **20 commits ou plus** (ou 0 fichier, ou 3000 fichiers ou plus) est construit malgré le filtre ; sans effet, le contenu est le même.
+- Marqueurs à ne jamais mettre dans le message du commit de tête d'un push qui touche `site/` : `[CI Skip]`, `[Skip CI]`, `[CF-Pages-Skip]` (et variantes avec tiret) : Cloudflare sauterait le build.
+
+### Contrôle automatique : workflow « Site publié »
+- Fichiers : `.github/workflows/site-verification.yml`, script `scripts/verify-site.sh`.
+- Déclenchement : push sur `develop` qui touche `site/**` (ou le script, ou le workflow), et à la demande (Actions > Site publié > *Run workflow*, branche `develop`).
+- Ce qu'il fait : pour chaque fichier suivi de `site/`, compare l'empreinte SHA-256 du fichier du commit à celle du fichier servi par kerozen.pages.dev, en suivant les adresses de Pages : `index.html` sur `/`, `x.html` sur `/x` (sans extension), `404.html` sur une adresse inexistante (statut 404 attendu), le reste tel quel. `_headers` et `_redirects` sont exclus (lus par Cloudflare, non servis). Les noms avec espaces ou accents sont encodés dans l'adresse (`%20`, `%C3%A9`…). Un paramètre `?v=<sha>-<n° d'essai>` contourne les caches. Réessaie toutes les 30 s pendant **10 min** au plus, puis échoue en listant les fichiers en écart.
+- Sécurité : `permissions: contents: read`, aucun secret, `actions/checkout` épinglé par SHA, ne déploie rien.
+- Lancer en local (depuis la racine du dépôt, Git Bash) : `MAX_WAIT_SECONDS=0 scripts/verify-site.sh` (un seul essai) compare le site en ligne à la copie de travail de `site/`.
+- Indépendant de la CI : une PR qui ne change que `site/` saute la construction de l'appli dans `ci.yml` (job `changes`) ; le contrôle du site tourne, lui, après la fusion sur `develop`. Une modification du script ou du workflow (sous `scripts/` ou `.github/`) déclenche en revanche la construction complète de l'appli, comme tout fichier hors `docs/` et `site/` (règle du ticket 118, conservée).
+
+### Si l'e-mail d'échec « Site publié » arrive
+1. Ouvrir le run en échec (lien de l'e-mail) : le résumé liste les fichiers en écart.
+2. Cloudflare > Workers & Pages > **kerozen** > **Deployments** : regarder la ligne du commit indiqué.
+   - « skipped » : vérifier Settings > Build > **Build watch paths** (Include doit valoir `site/*`) et l'absence de marqueur `[CI Skip]`/`[CF-Pages-Skip]` dans le message du commit.
+   - en échec ou bloqué : lire le journal de la ligne.
+3. **Contournement immédiat** : menu « … » de la ligne du commit > **Retry deployment**, attendre « Success ».
+4. Relancer le contrôle : GitHub > Actions > Site publié > *Run workflow* (branche `develop`). Il doit passer au vert.
+5. Si le problème revient à chaque push malgré `site/*` : prévenir l'équipe ; repli prévu au ticket 122 (option b, deploy hook appelé par GitHub Actions, secret à créer par le porteur).
+
 ## Publication (ticket 021)
 
 Principe : le dépôt **prépare** (build signé reproductible, workflow manuel, procédure) ; le **porteur exécute** toutes les étapes sensibles (compte, paiement, clé, secrets, envoi dans la Play Console). Aucun envoi automatique vers le Play Store : un éventuel envoi automatisé (API Play Developer) ne sera ajouté qu'avec l'accord explicite du porteur.

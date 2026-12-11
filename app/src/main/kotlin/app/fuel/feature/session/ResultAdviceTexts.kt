@@ -52,7 +52,10 @@ fun AdviceRow.moment(resources: Resources, calculation: SessionCalculation): Str
 
         BeforeAdvice.WATER_GLASS -> resources.getString(R.string.result_advice_water_glass_moment)
 
-        BeforeAdvice.CARB_SNACK -> resources.getString(
+        // Ticket 085-d1 : triathlon, collation au plus tard N min avant le départ (« Entre 1 h et 15 min avant… »).
+        BeforeAdvice.CARB_SNACK -> calculation.snackAdvice().latestMinutesBefore?.let { latest ->
+            resources.getString(R.string.result_advice_carb_snack_before_start, n(latest))
+        } ?: resources.getString(
             R.string.result_advice_carb_snack_moment,
             n(calculation.snackAdvice().withinMinutesBefore)
         )
@@ -162,6 +165,23 @@ fun DetailNote.text(resources: Resources, calculation: SessionCalculation): Stri
             }
 
             CapOrigin.METHOD -> resources.getString(R.string.detail_cap_origin_method)
+
+            // Ticket 085-d1 (BUG-211) : plafonds du triathlon, lus dans les paramètres du calcul.
+            CapOrigin.TRI_SHORT_FORMAT -> resources.getString(
+                R.string.detail_cap_origin_tri_short,
+                SessionFormat.number(calculation.parameters.multisport.shortFormatMaxCarbsGramsPerHour)
+            )
+
+            CapOrigin.TRI_RUN -> resources.getString(
+                R.string.detail_cap_origin_tri_run,
+                SessionFormat.number(calculation.parameters.multisport.runCarbCapGramsPerHour),
+                SessionFormat.number(calculation.parameters.multisport.trainedGutRunCarbCapGramsPerHour)
+            )
+
+            CapOrigin.TRI_RUN_TRAINED -> resources.getString(
+                R.string.detail_cap_origin_tri_run_trained,
+                SessionFormat.number(calculation.parameters.multisport.trainedGutRunCarbCapGramsPerHour)
+            )
         }
     }
 }
