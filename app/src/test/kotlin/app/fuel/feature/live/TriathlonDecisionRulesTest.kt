@@ -358,4 +358,43 @@ class TriathlonDecisionRulesTest {
         assertEquals(1L, ui.currentAt(t0 + 45 * min)?.id)
         assertEquals(1, ui.unansweredAt(t0 + 45 * min))
     }
+
+    // --- QA BUG-221 / BUG-222 (revue + QA du 11/12/2026) ---
+
+    @Test
+    fun `QA BUG-221 - paused in the run - Pris of the notification still targets the run intake, Reprendre stays`() {
+        // Pause à 101 min (course au bouton à 100), pas encore reprise : temps de séance figé à 101 min.
+        val paused = session.copy(status = SessionStatus.PAUSED, pausedAt = t0 + 101 * min)
+        val snapshot = snapshot(runAt100, intakes(bike = IntakeStatus.FIRED), paused)
+        val notification = ReminderNotifications.buildLive(context, snapshot, degraded = false, t0 + 130 * min)
+        assertEquals(listOf(pris, saute, context.getString(R.string.live_action_resume)), notification.actionTitles())
+        assertEquals(2L, notification.takenIntakeId())
+        val ui = ui(runAt100, intakes(bike = IntakeStatus.FIRED)).copy(session = paused)
+        assertEquals(2L, ui.currentAt(t0 + 130 * min)?.id)
+        assertEquals(0, ui.unansweredAt(t0 + 130 * min))
+    }
+
+    @Test
+    fun `QA BUG-222 - paused in T2 with the bike intake due - Pris targets the bike intake`() {
+        val auto = SegmentTimeline.of(session, segments(bikeAt36))!!
+        val t2 = t0 + auto.segment(3)!!.startMs + min
+        val paused = session.copy(status = SessionStatus.PAUSED, pausedAt = t2)
+        val snapshot = snapshot(bikeAt36, intakes(bike = IntakeStatus.FIRED), paused)
+        val notification = ReminderNotifications.buildLive(context, snapshot, degraded = false, t2 + 10 * min)
+        assertEquals(listOf(pris, saute, context.getString(R.string.live_action_resume)), notification.actionTitles())
+        assertEquals(1L, notification.takenIntakeId())
+    }
+
+    @Test
+    fun `QA BUG-221 - timeline in the run - the next pearl is the run intake, the bike one keeps its status`() {
+        val ui = ui(runAt100, intakes(bike = IntakeStatus.FIRED))
+        val now = t0 + 101 * min
+        val state = WavyTimelineModel.of(ui.session!!, ui.intakes, now, ui.currentAt(now))
+        assertEquals(ui.intakes.first { it.id == 2L }.plannedOffsetSec, state.nextOffsetSec)
+        assertEquals(2, state.total)
+        assertEquals(0, state.done)
+        // La perle de la course est la prise en cours ; celle du vélo, notifiée sans réponse, garde l'aspect d'une prise
+        // notifiée (règle de la frise du ticket 068, comme en séance simple) : constat de la QA, à trancher au besoin.
+        assertEquals(listOf(PearlKind.CURRENT, PearlKind.CURRENT), state.pearls.map { it.kind })
+    }
 }

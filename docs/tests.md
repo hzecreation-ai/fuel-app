@@ -5272,3 +5272,16 @@ Règle BUG-221 (chef de projet, dans la ligne du PO « on ne compense pas en cou
 | T-221-222 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 833 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug` (aucune remarque sur les fichiers touchés), `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
 
 À revérifier sur le S25 : voir « Comment tester » des fiches BUG-221 et BUG-222. Non traité (signalé) : la notification « Prises » du rappel du vélo, si elle reste dans le volet, garde ses propres « Pris » / « Sauté » pour cette prise.
+
+### 149.3 BUG-221 et BUG-222 : revue + QA (11/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-221-1 | Horloge obligatoire de `LiveSessionViewModel` : 8 points de construction, `LiveGraph.kt` passe `container.clock::millis` (celle de l'écran), aucune horloge système | `grep` ; `ProductionClockGuardTest` | OK |
+| Q-221-2 | « Pris » / « Sauté » : écran sur `currentAt(clock())` ; notification sur l'identifiant porté par l'intent (`decisionAt`) ; course ⇒ prise de la course, T2 ⇒ prise du vélo due | lecture ; tests du développeur | OK |
+| Q-221-3 | Processus tué puis relancé pendant la course, prise du vélo sans réponse : `reschedule` ⇒ « Pris » de la notification sur la prise de la course ; prise du vélo `FIRED` à son heure ; en pause, idem | `TriathlonLiveControllerTest` « QA BUG-221 - process killed and restarted in the run… » | OK |
+| Q-221-4 | Pause pendant la course : `[Pris, Sauté, Reprendre]`, « Pris » sur la prise de la course ; écran : prise de la course, aucun « en attente » | `TriathlonDecisionRulesTest` « QA BUG-221 - paused in the run… » | OK |
+| Q-221-5 | Frise pendant la course : prochaine prise = celle de la course ; la perle du vélo `FIRED` reste « en cours » (ambre), comme toute prise notifiée sans réponse (068) | `TriathlonDecisionRulesTest` « QA BUG-221 - timeline in the run… » | OK (constat signalé, choix de design si besoin) |
+| Q-221-6 | Notification « Prises » du rappel du vélo encore dans le volet pendant la course : son « Pris » marque la prise du vélo seulement (intent), retirée au premier rappel de la course | lecture | OK, pas gênant (à garder) |
+| Q-222-1 | Pause en T2 avec la prise du vélo due : `[Pris, Sauté, Reprendre]` sur la prise du vélo | `TriathlonDecisionRulesTest` « QA BUG-222 - paused in T2… » | OK |
+| Q-222-2 | Rafraîchissement ≤ 30 s au passage automatique après une relance du service par Android (`START_STICKY`, état pas encore chargé) | lecture de code | **KO mineur : BUG-223** (`segmentTick` jamais reprogrammé dans ce processus) |
+| Q-221-222 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 837 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |

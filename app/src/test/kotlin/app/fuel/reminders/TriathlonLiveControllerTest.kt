@@ -549,4 +549,34 @@ class TriathlonLiveControllerTest {
         val statuses = runBlocking { sessions.getDetails(id)!! }.orderedIntakes().associate { it.id to it.status }
         assertEquals(IntakeStatus.MISSED, statuses[bike.id])
     }
+
+    /**
+     * QA BUG-221 (revue + QA du 11/12/2026) : processus tué puis relancé pendant la course, une prise du vélo restée
+     * sans réponse : après la relecture en base (`reschedule`), la notification vise la prise de la course, la prise du
+     * vélo reste notifiée à son heure (ni reportée, ni marquée) ; en pause, « Pris » vise toujours la prise de la course.
+     */
+    @Test
+    fun `QA BUG-221 - process killed and restarted in the run - the run intake stays the one to answer`() {
+        started()
+        advance(36 * min)
+        assertTrue(press())
+        advance(20 * min)
+        runBlocking { controller.fireDue() }
+        val bike = live.intakes.single { it.status == IntakeStatus.FIRED }
+        advance(4 * min)
+        assertTrue(press())
+        val firstRun = live.intakes.filter { it.segmentPosition == 4 }.minBy { it.plannedOffsetSec }
+        // Processus tué, puis relancé 2 min plus tard, dans la course.
+        advance(2 * min)
+        controller = newController()
+        runBlocking { controller.reschedule() }
+        assertEquals(firstRun.id, notificationTakenIntakeId())
+        val bikeNow = live.intakes.single { it.id == bike.id }
+        assertEquals(IntakeStatus.FIRED, bikeNow.status)
+        assertEquals(bike.plannedOffsetSec, bikeNow.plannedOffsetSec)
+        // Pause pendant la course : « Pris » / « Sauté » restent sur la prise de la course.
+        runBlocking { controller.pause() }
+        advance(5 * min)
+        assertEquals(firstRun.id, notificationTakenIntakeId())
+    }
 }

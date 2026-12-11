@@ -45,3 +45,11 @@ Même règle que `quietSegment` dans `buildLive` : pas d'actions de prise si le 
 - `app/src/main/kotlin/app/fuel/reminders/SegmentTimeline.kt`, `LiveSessionController.kt` (`LiveSnapshot.decisionAt`), `ReminderNotifications.kt`
 - `app/src/main/kotlin/app/fuel/feature/live/LiveSessionModel.kt` (`quietSegment` sur la règle commune)
 - Tests : `TriathlonDecisionRulesTest.kt` (nouveau)
+
+## Revue + QA (11/12/2026)
+**Verdict : vert.**
+- Revue : `SegmentTimeline.quiet` est la seule règle, utilisée par l'écran (`quietSegment`, comportement du BUG-219 inchangé : tests `TriathlonLiveScreenTest` verts) et la notification (`LiveSnapshot.decisionAt`). « Pause » / « Reprendre » sont ajoutés hors de ce bloc, donc toujours présents. Une prise due (`FIRED` ou heure atteinte) garde ses actions en T2. Séance simple : `decisionAt` = prise courante, actions `[Pris, Sauté, Pause]` inchangées (test « single session - … »).
+- Passage automatique : la notification est refaite toutes les 30 s (`segmentTick`) et à chaque publication, donc les actions suivent le segment avec ≤ 30 s de retard. Exception : relance du service par Android ⇒ **BUG-223** (mineure, ouverte).
+- Pause : en natation `[Reprendre]` (test du développeur) ; en T2 avec la prise du vélo due, `[Pris, Sauté, Reprendre]` sur la prise du vélo (test QA « QA BUG-222 - paused in T2… », vert).
+- Suite complète : voir BUG-221 (verte).
+- Non vérifié : sur le S25 (volet et écran de verrouillage).
