@@ -48,6 +48,9 @@ data class AgendaDay(
  * qu'un jour et doit le montrer en entier (maquette, écran 1).
  */
 object HomeAgendaModel {
+    /** Étapes d'une séance prête à démarrer (disque « prête ») : horaires calés, ou triathlon sans glucides (085-e). */
+    private val READY_STEPS = setOf(HeroStep.READY, HeroStep.FOLLOW)
+
     /** Séances de l'appli montrées par « Mes séances » : prévues, terminées, interrompues. */
     internal val SHOWN_STATUSES = setOf(SessionStatus.PLANNED, SessionStatus.DONE, SessionStatus.ABANDONED)
 
@@ -89,7 +92,7 @@ object HomeAgendaModel {
     fun disc(row: WeekRow, today: LocalDate): CalendarDisc = when (row) {
         is WeekRow.App -> when {
             row.date.isBefore(today) -> CalendarDisc.NotStarted
-            row.planned.heroStep() == HeroStep.READY -> CalendarDisc.Ready
+            row.planned.heroStep() in READY_STEPS -> CalendarDisc.Ready
             else -> CalendarDisc.ToCompose
         }
 

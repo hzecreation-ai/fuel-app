@@ -2,6 +2,7 @@ package app.fuel.reminders
 
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionSegmentEntity
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SegmentKind
 import app.fuel.data.model.SessionFormat
@@ -16,9 +17,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Ticket 085-e (ADR 014 § 4) : axe de temps d'un triathlon en cours, avec une horloge simulée : passage automatique à
- * la durée prévue, bouton qui confirme le premier segment non confirmé (en avance, en retard), décalage des prises du
- * segment et des suivants, pauses (avant, pendant et après la confirmation).
+ * Ticket 085-e (ADR 014 § 4 amendé par les décisions du porteur du 11/12/2026) : axe de temps d'un triathlon en cours,
+ * avec une horloge simulée : un appui par sport (« Je pars à vélo », « Je pars courir ») en avance ou en retard, sport
+ * démarré par l'athlète qui attend son appui jusqu'à + 50 %, passage automatique des transitions et des sports non
+ * démarrés, décalage des prises, pauses (avant l'appui, pendant l'attente, appui en pause, après l'appui).
  */
 class SegmentTimelineTest {
     private val min = 60_000L
@@ -65,11 +67,16 @@ class SegmentTimelineTest {
         intervalMin = null
     ).copy(format = SessionFormat.MULTISPORT)
 
-    private fun bikeIntake(id: Long, minutesInBike: Int) =
-        LiveFixtures.intake(id, 36 + minutesInBike).copy(segmentPosition = 2)
+    private fun timeline(starts: Map<Int, Long> = mapOf(0 to t0), session: SessionEntity = triathlon()) =
+        SegmentTimeline.of(session, segments(starts))!!
+
+    private fun bikeIntake(id: Long, minutesInBike: Int, status: IntakeStatus = IntakeStatus.PENDING) =
+        LiveFixtures.intake(id, 36 + minutesInBike, status).copy(segmentPosition = 2)
 
     private fun runIntake(id: Long, minutesInRun: Int) =
         LiveFixtures.intake(id, 113 + minutesInRun).copy(segmentPosition = 4)
+
+    private fun SegmentTimeline.starts() = segments.map { it.startMs / min.toDouble() }
 
     @Test
     fun `a single session has no timeline`() {
@@ -78,126 +85,185 @@ class SegmentTimelineTest {
     }
 
     @Test
-    fun `planned starts are the sum of the previous durations, transitions included`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments())!!
+    fun `the overrun limit of a sport started by the athlete is 50 percent, in one named constant`() {
+        assertEquals(0.5, SegmentTimeline.SPORT_OVERRUN_LIMIT, 0.0)
+        // Natation de 32 min démarrée au départ : elle ne passe seule à T1 qu'à 32 × 1,5 = 48 min.
+        assertEquals(48 * min, timeline().segment(0)!!.endMs)
+    }
+
+    @Test
+    fun `not started - planned starts, nothing confirmed or held, no margin`() {
+        val timeline = timeline(mapOf(0 to t0, 2 to t0), triathlon(SessionStatus.PLANNED))
         assertEquals(listOf(0L, 32 * min, 36 * min, 111 * min, 113 * min), timeline.segments.map { it.plannedStartMs })
+        assertEquals(timeline.segments.map { it.plannedStartMs }, timeline.segments.map { it.startMs })
+        assertFalse(timeline.segments.any { it.confirmed || it.held })
         assertEquals(165 * min, timeline.endMs)
-        // Rien confirmé hormis la natation (au départ) : aucun écart.
-        assertTrue(timeline.segments.all { it.shiftMs == 0L })
-        assertEquals(1, timeline.next()!!.position)
     }
 
     @Test
-    fun `automatic passage to the next segment at its planned duration`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments())!!
-        assertEquals(0, timeline.current(0).position)
-        assertEquals(0, timeline.current(32 * min - 1).position)
-        assertEquals(1, timeline.current(32 * min).position)
-        assertEquals(2, timeline.current(36 * min).position)
-        assertEquals(3, timeline.current(111 * min).position)
-        assertEquals(4, timeline.current(113 * min).position)
-        // Au-delà de la durée prévue : toujours la course.
+    fun `no button at all - the swim waits until its limit, then everything passes automatically`() {
+        val timeline = timeline()
+        assertTrue(timeline.segment(0)!!.held)
+        // Natation 0–48 (limite), T1 48–52, vélo 52–127 (passé seul : à sa durée prévue), T2 127–129, course 129–181.
+        assertEquals(listOf(0.0, 48.0, 52.0, 127.0, 129.0), timeline.starts())
+        assertEquals(181 * min, timeline.endMs)
+        assertEquals(0, timeline.current(40 * min).position)
+        assertEquals(1, timeline.current(48 * min).position)
+        assertEquals(2, timeline.current(52 * min).position)
+        assertFalse(timeline.segment(2)!!.held)
+        assertEquals(3, timeline.current(127 * min).position)
         assertEquals(4, timeline.current(300 * min).position)
+        // Prises du vélo et de la course décalées de la marge de la natation, jamais pendant qu'on nage.
+        assertEquals((36 + 20 + 16) * 60, timeline.effective(bikeIntake(1, 20)).plannedOffsetSec)
+        assertEquals((113 + 15 + 16) * 60, timeline.effective(runIntake(2, 15)).plannedOffsetSec)
     }
 
     @Test
-    fun `late swim - T1 confirmed 5 min late shifts the bike and the run intakes by 5 min`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments(mapOf(0 to t0, 1 to t0 + 37 * min)))!!
-        assertEquals(37 * min, timeline.segment(1)!!.startMs)
-        assertEquals(41 * min, timeline.segment(2)!!.startMs)
-        assertEquals(5 * min, timeline.segment(2)!!.shiftMs)
-        assertEquals(5 * min, timeline.segment(4)!!.shiftMs)
-        assertEquals((36 + 20 + 5) * 60, timeline.effective(bikeIntake(1, 20)).plannedOffsetSec)
-        assertEquals((113 + 15 + 5) * 60, timeline.effective(runIntake(2, 15)).plannedOffsetSec)
-        // Relu après le bouton : à 36 min, la natation continuait (T1 n'a commencé qu'à 37 min).
-        assertEquals(0, timeline.current(36 * min).position)
-        assertEquals(170 * min, timeline.endMs)
-        assertEquals(2, timeline.next()!!.position)
+    fun `the button names the next sport - bike during the swim and T1, run during the bike and T2, none in the run`() {
+        val timeline = timeline()
+        assertEquals(2, timeline.next(0)!!.position)
+        assertEquals(2, timeline.next(50 * min)!!.position)
+        // Vélo passé seul (limite de la natation atteinte sans appui) : le bouton dit « Je pars courir ».
+        assertEquals(4, timeline.next(60 * min)!!.position)
+        assertEquals(4, timeline.next(128 * min)!!.position)
+        assertNull(timeline.next(130 * min))
     }
 
     @Test
-    fun `early swim - T1 confirmed 2 min early brings the next intakes 2 min forward`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments(mapOf(0 to t0, 1 to t0 + 30 * min)))!!
-        assertEquals(-2 * min, timeline.segment(2)!!.shiftMs)
-        assertEquals((36 + 20 - 2) * 60, timeline.effective(bikeIntake(1, 20)).plannedOffsetSec)
-        assertEquals(1, timeline.current(30 * min).position)
-        assertEquals(2, timeline.current(34 * min).position)
-    }
-
-    @Test
-    fun `the bike confirmed after T1 sets its own shift, intakes before it are not moved`() {
-        val starts = mapOf(0 to t0, 1 to t0 + 37 * min, 2 to t0 + 43 * min)
-        val timeline = SegmentTimeline.of(triathlon(), segments(starts))!!
+    fun `late - Je pars a velo at 43 min ends the swim and T1, shifts the bike and run intakes by 7 min`() {
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 43 * min))
+        assertEquals(43 * min, timeline.segment(0)!!.endMs)
+        assertEquals(43 * min, timeline.segment(1)!!.startMs)
+        assertEquals(43 * min, timeline.segment(1)!!.endMs)
+        assertEquals(43 * min, timeline.segment(2)!!.startMs)
         assertEquals(7 * min, timeline.segment(2)!!.shiftMs)
-        assertEquals((36 + 40 + 7) * 60, timeline.effective(bikeIntake(1, 40)).plannedOffsetSec)
-        assertEquals(7 * min, timeline.segment(4)!!.shiftMs)
-        assertEquals(3, timeline.next()!!.position)
+        assertEquals(2, timeline.current(43 * min).position)
+        assertEquals((36 + 20 + 7) * 60, timeline.effective(bikeIntake(1, 20)).plannedOffsetSec)
+        // La course attend « Je pars courir » : sans appui, elle part à la limite du vélo (+ 37,5 min).
+        assertEquals(((113 + 15 + 7 + 37.5) * 60).toInt(), timeline.effective(runIntake(2, 15)).plannedOffsetSec)
+        assertEquals(4, timeline.next(43 * min)!!.position)
     }
 
     @Test
-    fun `a forgotten T1 - the button still confirms T1 first, never skips a segment`() {
-        // Passage automatique au vélo à 36 min ; l'athlète appuie à 40 : c'est T1 qui est confirmé, puis le vélo.
-        val timeline = SegmentTimeline.of(triathlon(), segments())!!
-        assertEquals(2, timeline.current(40 * min).position)
-        assertEquals(1, timeline.next()!!.position)
+    fun `late after the swim limit - T1 already shown, the button ends it`() {
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 50 * min))
+        assertEquals(48 * min, timeline.segment(1)!!.startMs)
+        assertEquals(50 * min, timeline.segment(1)!!.endMs)
+        assertEquals(14 * min, timeline.segment(2)!!.shiftMs)
     }
 
     @Test
-    fun `all confirmed - no more button`() {
-        val starts = mapOf(0 to t0, 1 to t0 + 32 * min, 2 to t0 + 36 * min, 3 to t0 + 111 * min, 4 to t0 + 113 * min)
-        assertNull(SegmentTimeline.of(triathlon(), segments(starts))!!.next())
+    fun `early - Je pars a velo at 30 min brings the next intakes 6 min forward`() {
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 30 * min))
+        assertEquals(-6 * min, timeline.segment(2)!!.shiftMs)
+        assertEquals((36 + 20 - 6) * 60, timeline.effective(bikeIntake(1, 20)).plannedOffsetSec)
+        assertEquals(2, timeline.current(30 * min).position)
     }
 
     @Test
-    fun `a confirmed start never comes before the previous segment start`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments(mapOf(0 to t0 + 10 * min, 1 to t0 + 5 * min)))!!
-        assertEquals(10 * min, timeline.segment(0)!!.startMs)
-        assertEquals(10 * min, timeline.segment(1)!!.startMs)
+    fun `the bike started by the athlete waits for Je pars courir until its limit`() {
+        // Vélo démarré à 37 min : 75 × 1,5 = 112,5 min au plus, donc passage seul à T2 à 149,5 min.
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 37 * min))
+        val bike = timeline.segment(2)!!
+        assertTrue(bike.held)
+        assertEquals(112 * min, bike.expectedEndMs)
+        assertEquals(149 * min + 30_000, bike.endMs)
+        assertEquals(2, timeline.current(140 * min).position)
+        assertEquals(3, timeline.current(150 * min).position)
+        assertEquals(4, timeline.current(152 * min).position)
+        // Les prises de la course attendent : rien en course tant qu'on roule (et rien les 10 premières minutes).
+        assertTrue(timeline.effective(runIntake(2, 10)).plannedOffsetSec * 1_000L >= 151 * min)
     }
 
     @Test
-    fun `a session not started has no confirmed segment`() {
-        val timeline = SegmentTimeline.of(triathlon(SessionStatus.PLANNED), segments(mapOf(0 to t0, 1 to t0)))!!
-        assertFalse(timeline.segments.any { it.confirmed })
-        assertEquals(0, timeline.next()!!.position)
+    fun `Je pars courir ends the bike, its pending intakes after the press are no longer prescribed`() {
+        // Vélo à 36, course à 90 (T2 compris) : la 3e prise du vélo (60 min de vélo, à 96) tombe après l'appui.
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 36 * min, 4 to t0 + 90 * min))
+        assertEquals(90 * min, timeline.segment(2)!!.endMs)
+        assertEquals(90 * min, timeline.segment(4)!!.startMs)
+        assertEquals(-23 * min, timeline.segment(4)!!.shiftMs)
+        assertNull(timeline.next(90 * min))
+        val intakes = listOf(bikeIntake(1, 20), bikeIntake(2, 40), bikeIntake(3, 60), runIntake(4, 15))
+        assertEquals(listOf(1L, 2L, 4L), timeline.prescribed(intakes).map { it.id })
+        // Une prise déjà décidée reste (« Pris » en avance), à son heure, jamais reportée ailleurs.
+        val taken = timeline.prescribed(intakes.map { if (it.id == 3L) it.copy(status = IntakeStatus.TAKEN) else it })
+        assertEquals(setOf(1L, 2L, 3L, 4L), taken.map { it.id }.toSet())
+        assertEquals((36 + 60) * 60, taken.first { it.id == 3L }.plannedOffsetSec)
+    }
+
+    @Test
+    fun `the run, last sport, has no margin and ends at its planned duration`() {
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 36 * min, 4 to t0 + 113 * min))
+        assertEquals(165 * min, timeline.segment(4)!!.endMs)
+        assertEquals(165 * min, timeline.endMs)
+        assertEquals(4, timeline.current(200 * min).position)
+    }
+
+    @Test
+    fun `projected end - the margin of the current sport is not announced before its planned end`() {
+        val timeline = timeline()
+        assertEquals(165 * min, timeline.projectedEndMs(0))
+        assertEquals(165 * min, timeline.projectedEndMs(30 * min))
+        // Natation qui dure : la fin annoncée recule avec elle, jusqu'à la limite.
+        assertEquals(175 * min, timeline.projectedEndMs(42 * min))
+        assertEquals(181 * min, timeline.projectedEndMs(60 * min))
+        val pressed = timeline(mapOf(0 to t0, 2 to t0 + 30 * min))
+        assertEquals((30 + 75 + 2 + 52) * min, pressed.projectedEndMs(30 * min))
+    }
+
+    @Test
+    fun `a confirmed start never comes before the previous sport start, a transition start is not read`() {
+        val before = timeline(mapOf(0 to t0, 2 to t0 - 5 * min))
+        assertEquals(0L, before.segment(2)!!.startMs)
+        // Heure posée sur T1 par une version précédente : ignorée, la transition passe d'elle-même.
+        assertEquals(timeline().starts(), timeline(mapOf(0 to t0, 1 to t0 + 33 * min)).starts())
     }
 
     @Test
     fun `pause before the button - the pause is not counted as lateness`() {
-        // 10 min de pause pendant la natation, T1 confirmé à 47 min d'horloge = 37 min de séance : 5 min de retard.
+        // 10 min de pause pendant la natation, vélo démarré à 53 min d'horloge = 43 min de séance : 7 min de retard.
         val session = triathlon(pausedTotalMs = 10 * min)
-        val startedAt = SegmentTimeline.startedAtFor(session, t0 + 47 * min)
-        assertEquals(t0 + 47 * min, startedAt)
-        val timeline = SegmentTimeline.of(session, segments(mapOf(0 to t0, 1 to startedAt)))!!
-        assertEquals(37 * min, timeline.segment(1)!!.startMs)
-        assertEquals(5 * min, timeline.segment(2)!!.shiftMs)
+        val startedAt = SegmentTimeline.startedAtFor(session, t0 + 53 * min)
+        assertEquals(t0 + 53 * min, startedAt)
+        val timeline = timeline(mapOf(0 to t0 + 10 * min, 2 to startedAt), session)
+        assertEquals(43 * min, timeline.segment(2)!!.startMs)
+        assertEquals(7 * min, timeline.segment(2)!!.shiftMs)
+    }
+
+    @Test
+    fun `pause while the swim waits for the button - the limit is in session time`() {
+        // Natation dépassée (40 min), pause de 15 min : à 55 min d'horloge, 40 min de séance, toujours la natation.
+        val paused = triathlon(SessionStatus.PAUSED, pausedAt = t0 + 40 * min)
+        val during = timeline(session = paused)
+        val elapsed = ReminderPlan.elapsedMs(paused, t0 + 55 * min)
+        assertEquals(40 * min, elapsed)
+        assertEquals(0, during.current(elapsed).position)
+        assertEquals(2, during.next(elapsed)!!.position)
+        // Reprise : 15 min de pause ; la natation passe toujours seule à 48 min de séance.
+        val resumed = timeline(mapOf(0 to t0 + 15 * min), triathlon(pausedTotalMs = 15 * min))
+        assertEquals(48 * min, resumed.segment(0)!!.endMs)
     }
 
     @Test
     fun `button pressed during a pause - start at the session time of the pause, shifted at resume`() {
-        // Pause à 37 min de séance (t0 + 37), bouton à t0 + 40 : le début retenu est le temps de séance figé (37 min).
-        val paused = triathlon(SessionStatus.PAUSED, pausedAt = t0 + 37 * min)
-        val startedAt = SegmentTimeline.startedAtFor(paused, t0 + 40 * min)
-        assertEquals(t0 + 37 * min, startedAt)
-        val during = SegmentTimeline.of(paused, segments(mapOf(0 to t0, 1 to startedAt)))!!
-        assertEquals(37 * min, during.segment(1)!!.startMs)
-        // Reprise à t0 + 45 : pause de 8 min ; le début est décalé de la pause (shiftSegmentStarts), même temps de séance.
-        val resumed = triathlon(pausedTotalMs = 8 * min)
-        val timeline = SegmentTimeline.of(resumed, segments(mapOf(0 to t0 + 8 * min, 1 to startedAt + 8 * min)))!!
-        assertEquals(0L, timeline.segment(0)!!.startMs)
-        assertEquals(37 * min, timeline.segment(1)!!.startMs)
-        assertEquals(5 * min, timeline.segment(2)!!.shiftMs)
+        // Pause à 43 min de séance (t0 + 43), bouton à t0 + 46 : le début retenu est le temps de séance figé (43 min).
+        val paused = triathlon(SessionStatus.PAUSED, pausedAt = t0 + 43 * min)
+        val startedAt = SegmentTimeline.startedAtFor(paused, t0 + 46 * min)
+        assertEquals(t0 + 43 * min, startedAt)
+        assertEquals(43 * min, timeline(mapOf(0 to t0, 2 to startedAt), paused).segment(2)!!.startMs)
+        // Reprise à t0 + 51 : pause de 8 min ; les débuts sont décalés de la pause, même temps de séance.
+        val resumed = timeline(mapOf(0 to t0 + 8 * min, 2 to startedAt + 8 * min), triathlon(pausedTotalMs = 8 * min))
+        assertEquals(0L, resumed.segment(0)!!.startMs)
+        assertEquals(43 * min, resumed.segment(2)!!.startMs)
+        assertEquals(7 * min, resumed.segment(2)!!.shiftMs)
     }
 
     @Test
     fun `pause after the button - shifting the confirmed starts keeps the segment boundaries`() {
-        val before = SegmentTimeline.of(triathlon(), segments(mapOf(0 to t0, 1 to t0 + 37 * min)))!!
+        val before = timeline(mapOf(0 to t0, 2 to t0 + 43 * min))
         // Pause de 12 min plus tard, pendant le vélo : à la reprise, les débuts confirmés sont décalés de 12 min.
-        val after = SegmentTimeline.of(
-            triathlon(pausedTotalMs = 12 * min),
-            segments(mapOf(0 to t0 + 12 * min, 1 to t0 + 49 * min))
-        )!!
-        assertEquals(before.segments.map { it.startMs }, after.segments.map { it.startMs })
+        val after = timeline(mapOf(0 to t0 + 12 * min, 2 to t0 + 55 * min), triathlon(pausedTotalMs = 12 * min))
+        assertEquals(before.segments.map { it.startMs to it.endMs }, after.segments.map { it.startMs to it.endMs })
         assertEquals(
             before.effective(bikeIntake(1, 40)).plannedOffsetSec,
             after.effective(bikeIntake(1, 40)).plannedOffsetSec
@@ -206,7 +272,7 @@ class SegmentTimelineTest {
 
     @Test
     fun `an intake without segment position follows the segment of its planned time`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments(mapOf(0 to t0, 1 to t0 + 37 * min)))!!
+        val timeline = timeline(mapOf(0 to t0, 2 to t0 + 41 * min))
         val loose = LiveFixtures.intake(9, 36 + 30)
         assertEquals(2, timeline.segmentOf(loose).position)
         assertEquals((36 + 30 + 5) * 60, timeline.effective(loose).plannedOffsetSec)
@@ -214,7 +280,6 @@ class SegmentTimelineTest {
 
     @Test
     fun `reminders during effort are read by segment`() {
-        val timeline = SegmentTimeline.of(triathlon(), segments())!!
-        assertEquals(listOf(false, false, true, false, true), timeline.segments.map { it.remindersDuringEffort })
+        assertEquals(listOf(false, false, true, false, true), timeline().segments.map { it.remindersDuringEffort })
     }
 }

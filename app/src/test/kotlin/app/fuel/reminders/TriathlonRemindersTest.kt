@@ -36,6 +36,16 @@ class TriathlonRemindersTest {
         .copy(id = 1, status = SessionStatus.RUNNING, startedAt = t0)
     private val segments = calculation.toSegments(emptyMap()).map { it.copy(sessionId = 1) }
 
+    /** Segments avec « Je pars à vélo » à [bikeMin] et « Je pars courir » à [runMin] (minutes de séance). */
+    private fun pressed(bikeMin: Int, runMin: Int?) = segments.map {
+        when (it.position) {
+            0 -> it.copy(startedAt = t0)
+            2 -> it.copy(startedAt = t0 + bikeMin * 60_000L)
+            4 -> it.copy(startedAt = runMin?.let { run -> t0 + run * 60_000L })
+            else -> it
+        }
+    }
+
     private fun legs(settings: Map<Int, ScheduleParameters>) = listOf(
         TriathlonLegReminders(2, Sport.CYCLING, settings.getValue(2), 20.0, null),
         TriathlonLegReminders(4, Sport.RUNNING, settings.getValue(4), 20.0, null)
@@ -64,7 +74,7 @@ class TriathlonRemindersTest {
 
     @Test
     fun `no reminder in the swim, T1 or T2, even for an intake stored there`() {
-        val timeline = SegmentTimeline.of(session, segments)!!
+        val timeline = SegmentTimeline.of(session, pressed(36, 113))!!
         val rows = listOf(
             LiveFixtures.intake(1, 10).copy(segmentPosition = 0),
             LiveFixtures.intake(2, 33).copy(segmentPosition = 1),
@@ -88,8 +98,7 @@ class TriathlonRemindersTest {
 
     @Test
     fun `reminders follow the shift of their segment`() {
-        val late = segments.map { if (it.position == 1) it.copy(startedAt = t0 + 37 * 60_000L) else it }
-        val timeline = SegmentTimeline.of(session, late)!!
+        val timeline = SegmentTimeline.of(session, pressed(41, 118))!!
         val rows = listOf(
             LiveFixtures.intake(3, 56).copy(segmentPosition = 2),
             LiveFixtures.intake(5, 128).copy(segmentPosition = 4, status = IntakeStatus.PENDING)
@@ -104,6 +113,28 @@ class TriathlonRemindersTest {
         )
         assertEquals(listOf(61 * 60, 133 * 60), reminders.map { it.offsetSec })
         assertTrue(reminders.all { it.intakeId != null })
+    }
+
+    @Test
+    fun `Je pars courir early - no reminder of the bike after the press, run reminders shifted`() {
+        // Vélo à 36 min, « Je pars courir » à 90 : la prise du vélo à 96 min n'a plus de rappel.
+        val timeline = SegmentTimeline.of(session, pressed(36, 90))!!
+        val rows = listOf(
+            LiveFixtures.intake(3, 56).copy(segmentPosition = 2),
+            LiveFixtures.intake(4, 96).copy(segmentPosition = 2),
+            LiveFixtures.intake(5, 128).copy(segmentPosition = 4)
+        )
+        val reminders = LiveReminders.buildTriathlon(
+            rows,
+            timeline,
+            legs(LiveReminders.triathlonSettings(session)!!),
+            sipsEnabled = true,
+            wordingOf = { wording },
+            formats = formats
+        )
+        assertEquals(listOf("i3", "i5"), reminders.filter { it.intakeId != null }.map { it.key })
+        assertEquals((128 - 23) * 60, reminders.first { it.key == "i5" }.offsetSec)
+        assertTrue(reminders.filter { it.key.startsWith("h2.") }.all { it.offsetSec <= 90 * 60 })
     }
 
     @Test

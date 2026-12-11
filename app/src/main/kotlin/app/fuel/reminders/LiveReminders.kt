@@ -353,12 +353,15 @@ object LiveReminders {
                 totalCount = total
             )
             counted += local.size
+            // Décisions du porteur du 11/12/2026 : un sport terminé en avance par le bouton du suivant (« Je pars
+            // courir ») n'a plus de rappel après sa fin effective ; démarré par l'athlète, il les garde jusqu'à la limite.
+            val endSec = (segment.endMs / MS_PER_SECOND).toInt()
             reminders.map { reminder ->
                 // Boisson seule : clé `h<n>` du segment rendue unique dans la séance (`h<position>.<n>`).
                 val drinkKey = "h${segment.position}.${reminder.key.drop(1)}"
                 val key = reminder.intakeId?.let { reminder.key } ?: drinkKey
                 reminder.copy(key = key, offsetSec = reminder.offsetSec + startSec)
-            }
+            }.filter { it.offsetSec <= endSec }
         }.sortedWith(compareBy({ it.offsetSec }, { if (it.intakeId != null) 0 else 1 }))
     }
 

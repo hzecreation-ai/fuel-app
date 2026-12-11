@@ -151,6 +151,19 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         dao.shiftSegmentStarts(sessionId, byMs)
     }
 
+    /**
+     * Reprise d'un triathlon (ticket 085-e) : séance reprise et débuts de segment confirmés décalés de [pauseMs], en une
+     * transaction.
+     */
+    suspend fun resumeTriathlon(session: SessionEntity, pauseMs: Long) = dao.resumeTriathlon(session, pauseMs)
+
+    /**
+     * Fin d'un triathlon (ticket 085-e), en une transaction : débuts confirmés décalés de la pause finale, prises
+     * [missedIntakeIds] « Non confirmé » (si encore en attente ou notifiées), séance terminée ([session]).
+     */
+    suspend fun finishTriathlon(session: SessionEntity, finalPauseMs: Long, missedIntakeIds: List<Long>) =
+        dao.finishTriathlon(session, finalPauseMs, missedIntakeIds)
+
     /** Efface l'heure de début de tous les segments (démarrage défait, ticket 085-e). */
     suspend fun clearSegmentStarts(sessionId: Long) {
         dao.clearSegmentStarts(sessionId)

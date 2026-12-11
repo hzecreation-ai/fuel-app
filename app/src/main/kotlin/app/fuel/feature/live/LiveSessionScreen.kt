@@ -262,9 +262,9 @@ private fun ActiveContent(
             onKeep = { confirmCancel = false }
         )
     }
-    Chrono(session, ui.paused, nowMs, palette, ui.plannedDurationMs)
+    Chrono(session, ui.paused, nowMs, palette, ui.plannedDurationMs(nowMs))
     // Ticket 085-e : segment en cours d'un triathlon et bouton qui démarre le suivant.
-    ui.timeline?.let { TriathlonSegmentBlock(it, session, nowMs, actions.onNextSegment, palette) }
+    ui.timeline?.let { TriathlonSegmentBlock(it, session, nowMs, ui.intakes, actions.onNextSegment, palette) }
     WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), ui.paused)
     val current = ui.current
     val cardState = ui.cardState(nowMs)
@@ -299,7 +299,7 @@ private fun ReadyContent(
     palette: FuelPalette
 ) {
     StatusRow(session, paused = false, nowMs = nowMs, palette = palette, ready = true)
-    Chrono(session, paused = false, nowMs = nowMs, palette = palette, durationMs = ui.plannedDurationMs)
+    Chrono(session, paused = false, nowMs = nowMs, palette = palette, durationMs = ui.plannedDurationMs(nowMs))
     WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), paused = false)
     NextIntakeCard(ui, session, ui.current, ui.cardState(nowMs), nowMs)
     Text(

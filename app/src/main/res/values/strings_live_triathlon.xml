@@ -1,18 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Triathlon en cours (ticket 085-e, ADR 014 § 4) : textes à relire par le PO. Tutoiement. -->
+<!-- Triathlon en cours (ticket 085-e, ADR 014 § 4 amendé le 11/12/2026) : textes relus par le PO le 11/12/2026. Tutoiement. -->
 <resources>
-    <!-- Bloc du segment en cours : « Vélo · 0:23 sur 1 h 15 ». -->
+    <!-- Bloc du segment en cours : « Vélo · 23 min sur 1 h 15 ». -->
     <string name="live_tri_segment">%1$s · %2$s sur %3$s</string>
-    <!-- Passage automatique au segment suivant : « Puis T2 dans 0:52 ». -->
+    <!-- Passage prévu au segment suivant : « Puis T2 dans 52 min ». -->
     <string name="live_tri_then">Puis %1$s dans %2$s</string>
-    <string name="live_tri_quiet_swim">Aucun rappel pendant la natation.</string>
-    <string name="live_tri_quiet_transition">Aucun rappel pendant la transition.</string>
-    <!-- Bouton qui nomme le segment qu'il démarre (« Je pars en vélo ») et recale les prises suivantes. -->
-    <string name="live_tri_start_swim">Je pars nager</string>
-    <string name="live_tri_start_t1">Je sors de l\'eau</string>
-    <string name="live_tri_start_bike">Je pars en vélo</string>
-    <string name="live_tri_start_t2">Je pose le vélo</string>
-    <string name="live_tri_start_run">Je pars en course</string>
-    <!-- Notification « Séance en cours » d'un triathlon : segment et temps passé dedans (« Vélo · 0:23 »). -->
+    <string name="live_tri_quiet_swim">Rien à prendre pendant la natation.</string>
+    <string name="live_tri_quiet_transition">Rien à prendre pendant la transition.</string>
+    <!-- Bouton qui nomme le sport qu'il démarre (un appui par sport, décision du porteur du 11/12/2026). -->
+    <string name="live_tri_start_bike">Je pars à vélo</string>
+    <string name="live_tri_start_run">Je pars courir</string>
+    <!-- Notification « Séance en cours » d'un triathlon : segment et temps passé dedans (« Vélo · 23 min »). -->
     <string name="live_tri_notification_title">%1$s · %2$s</string>
 </resources>

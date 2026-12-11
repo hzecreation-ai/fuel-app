@@ -5,6 +5,7 @@ import app.fuel.R
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionSegmentEntity
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SegmentKind
 import app.fuel.data.model.SessionFormat
 import app.fuel.engine.Sport
@@ -12,12 +13,18 @@ import app.fuel.engine.multisport.MultisportLeg
 import kotlin.math.roundToInt
 
 /**
- * Un segment d'un triathlon sur l'axe de la séance en cours (ticket 085-e, ADR 014 § 4). Temps en ms **de séance**
- * (depuis le départ, hors pauses), comme `scheduled_intake.plannedOffsetSec`.
+ * Un segment d'un triathlon sur l'axe de la séance en cours (ticket 085-e, ADR 014 § 4, amendé par le porteur le
+ * 11/12/2026). Temps en ms **de séance** (depuis le départ, hors pauses), comme `scheduled_intake.plannedOffsetSec`.
  *
  * @property plannedStartMs début prévu : somme des durées des segments précédents, transitions comprises.
- * @property startMs début effectif : heure confirmée par le bouton ([confirmed]) ou, sinon, fin effective du segment
- * précédent (passage automatique à la durée prévue).
+ * @property durationMs durée prévue du segment.
+ * @property startMs début effectif : départ de la séance (natation), appui sur le bouton du sport ([confirmed]) ou fin
+ * effective du segment précédent (passage automatique).
+ * @property endMs fin effective : appui sur le bouton du sport suivant, sinon fin prévue ; pour un sport [held], fin
+ * prévue allongée de [SegmentTimeline.SPORT_OVERRUN_LIMIT] (le sport ne passe pas seul au suivant avant).
+ * @property confirmed heure de début posée (`session_segment.startedAt`) : départ de la séance ou bouton.
+ * @property held sport démarré par l'athlète (« Démarrer la séance » pour la natation, bouton pour le vélo et la course) :
+ * il ne passe pas de lui-même au segment suivant à sa durée prévue, seulement à la limite.
  */
 data class LiveSegment(
     val position: Int,
@@ -26,9 +33,12 @@ data class LiveSegment(
     val plannedStartMs: Long,
     val durationMs: Long,
     val startMs: Long,
-    val confirmed: Boolean
+    val endMs: Long,
+    val confirmed: Boolean,
+    val held: Boolean = false
 ) {
-    val endMs: Long get() = startMs + durationMs
+    /** Fin à la durée prévue, comptée depuis le début effectif. */
+    val expectedEndMs: Long get() = startMs + durationMs
 
     /** Écart entre le début effectif et le début prévu (ms) : il décale les prises et rappels du segment. */
     val shiftMs: Long get() = startMs - plannedStartMs
@@ -38,15 +48,19 @@ data class LiveSegment(
 }
 
 /**
- * Axe de temps d'un triathlon en cours (ticket 085-e, ADR 014 § 4), pur et testé en JVM :
- * - passage **automatique** au segment suivant à la durée prévue : le début d'un segment non confirmé est la fin du
- *   précédent ;
- * - le bouton « Je pars en vélo » confirme le **premier** segment non confirmé ([next]) ; son heure de début
- *   (`session_segment.startedAt`) devient son début effectif, et les prises de ce segment et des suivants sont décalées
- *   de l'écart réel / prévu ([effective]) ; les heures enregistrées des prises (`plannedOffsetSec`) ne changent pas ;
+ * Axe de temps d'un triathlon en cours (ticket 085-e, ADR 014 § 4 amendé par les décisions du porteur du 11/12/2026),
+ * pur et testé en JVM :
+ * - **un appui par sport** : le bouton nomme le prochain sport (« Je pars à vélo » pendant la natation ou T1, « Je pars
+ *   courir » pendant le vélo ou T2, [next]) ; il pose l'heure de début de ce sport (`session_segment.startedAt`), qui
+ *   termine du même coup le sport précédent et la transition qui les sépare ; les transitions n'ont pas d'appui ;
+ * - un sport **démarré par l'athlète** ([LiveSegment.held] : la natation au départ de la séance, le vélo et la course par
+ *   le bouton) ne passe pas seul au suivant à sa durée prévue, mais à sa durée prévue + [SPORT_OVERRUN_LIMIT] ; ensuite
+ *   (et pour un sport passé automatiquement), passage automatique à la durée prévue ;
+ * - les prises d'un segment et des suivants sont décalées de l'écart réel / prévu de son début ([effective]) ; les
+ *   heures enregistrées des prises (`plannedOffsetSec`) ne changent pas ;
  * - pauses : l'heure de début d'un segment suit la convention des heures prévues des prises
  *   (`session.startedAt + pausedTotalMs + temps de séance`) ; à la reprise, celles des segments confirmés sont décalées
- *   de la durée de la pause (`SessionRepository.shiftSegmentStarts`), le temps de séance de chaque début reste donc fixe.
+ *   de la durée de la pause, le temps de séance de chaque début reste donc fixe.
  */
 class SegmentTimeline(val segments: List<LiveSegment>) {
     init {
@@ -59,8 +73,26 @@ class SegmentTimeline(val segments: List<LiveSegment>) {
     /** Segment en cours au temps de séance [elapsedMs] : le dernier commencé (le premier avant le départ). */
     fun current(elapsedMs: Long): LiveSegment = segments.lastOrNull { it.startMs <= elapsedMs } ?: segments.first()
 
-    /** Segment que démarre le bouton : le premier non confirmé ; `null` quand tous le sont (course confirmée). */
-    fun next(): LiveSegment? = segments.firstOrNull { !it.confirmed }
+    /**
+     * Sport que démarre le bouton au temps de séance [elapsedMs] : le premier sport après le segment en cours (le vélo
+     * pendant la natation ou T1, la course pendant le vélo ou T2) ; `null` pendant la course (rien après) ou s'il est
+     * déjà démarré.
+     */
+    fun next(elapsedMs: Long): LiveSegment? {
+        val current = current(elapsedMs)
+        return segments.firstOrNull { it.position > current.position && it.sport != null }?.takeUnless { it.confirmed }
+    }
+
+    /**
+     * Fin de séance à afficher au temps de séance [elapsedMs] : [endMs], sans la marge d'un sport en cours démarré par
+     * l'athlète ([LiveSegment.held]) tant qu'elle n'est pas consommée (on annonce la fin prévue, pas la limite).
+     */
+    fun projectedEndMs(elapsedMs: Long): Long {
+        val current = current(elapsedMs)
+        if (!current.held || current == segments.last()) return endMs
+        val margin = current.endMs - maxOf(elapsedMs, current.expectedEndMs)
+        return endMs - margin.coerceAtLeast(0)
+    }
 
     fun segment(position: Int): LiveSegment? = segments.firstOrNull { it.position == position }
 
@@ -81,43 +113,108 @@ class SegmentTimeline(val segments: List<LiveSegment>) {
     fun effective(intakes: List<ScheduledIntakeEntity>): List<ScheduledIntakeEntity> =
         intakes.map(::effective).sortedWith(compareBy({ it.plannedOffsetSec }, { it.id }))
 
+    /**
+     * Prises encore prescrites, à leur heure effective : [effective] sans les prises **en attente** tombées après la fin
+     * effective de leur segment (sport terminé en avance par le bouton du suivant : « Je pars courir » arrête les prises
+     * du vélo) ; une prise déjà notifiée ou décidée reste affichée.
+     */
+    fun prescribed(intakes: List<ScheduledIntakeEntity>): List<ScheduledIntakeEntity> =
+        effective(intakes).filter { it.status != IntakeStatus.PENDING || !isAfterItsSegment(it) }
+
+    /** Prise (à son heure effective) tombée après la fin effective de son segment. */
+    private fun isAfterItsSegment(effectiveIntake: ScheduledIntakeEntity): Boolean =
+        effectiveIntake.plannedOffsetSec * MS_PER_SECOND > segmentOf(effectiveIntake).endMs
+
     companion object {
+        /**
+         * Marge d'un sport démarré par l'athlète (décision du porteur du 11/12/2026) : sans appui sur le bouton du sport
+         * suivant, il passe seul au segment suivant à sa durée prévue + 50 %, plus tôt jamais.
+         */
+        const val SPORT_OVERRUN_LIMIT = 0.5
+
         private const val MS_PER_SECOND = 1_000L
         private const val MS_PER_MINUTE = 60_000L
 
         /**
          * Axe d'un triathlon ; `null` pour une séance simple ou sans segment. Segments pris dans l'ordre de leur
-         * position ; un segment confirmé ne commence jamais avant le segment précédent.
+         * position ; l'heure de début d'une transition n'est pas lue (elle passe toujours d'elle-même), celle d'un sport
+         * ne le place jamais avant le début du sport précédent.
          */
         fun of(session: SessionEntity, segments: List<SessionSegmentEntity>): SegmentTimeline? {
             if (session.format != SessionFormat.MULTISPORT || segments.isEmpty()) return null
-            var planned = 0L
-            var previousStart = 0L
-            var previousEnd = 0L
-            val live = segments.sortedBy { it.position }.mapIndexed { index, segment ->
-                val durationMs = segment.durationMin.coerceAtLeast(0) * MS_PER_MINUTE
-                val confirmedAt = segment.startedAt?.takeIf { session.startedAt != null }
-                val start = when {
-                    confirmedAt != null -> maxOf(elapsedAt(session, confirmedAt), previousStart)
-                    index == 0 -> 0L
-                    else -> previousEnd
+            val sorted = segments.sortedBy { it.position }
+            val started = session.startedAt != null
+            val plannedStarts = sorted.runningFold(0L) { sum, segment -> sum + durationOf(segment) }
+            // Début confirmé (temps de séance) d'un sport : départ de la séance pour le premier, bouton pour les autres.
+            val firstSport = sorted.indexOfFirst { it.sport != null }
+            fun confirmedAt(index: Int): Long? {
+                val segment = sorted[index]
+                if (!started || segment.sport == null) return null
+                return segment.startedAt?.let { elapsedAt(session, it) } ?: if (index == firstSport) 0L else null
+            }
+            val live = ArrayList<LiveSegment>(sorted.size)
+            var cursor = 0L
+            var index = 0
+            while (index < sorted.size) {
+                val segment = sorted[index]
+                val confirmedAt = confirmedAt(index)
+                val held = confirmedAt != null
+                val start = if (index == firstSport) cursor else maxOf(cursor, confirmedAt ?: cursor)
+                if (segment.sport == null) {
+                    // Transition sans sport avant elle (pas dans un triathlon) : à sa durée prévue.
+                    live += segment.toLive(plannedStarts[index], start, start + durationOf(segment), false, false)
+                    cursor = start + durationOf(segment)
+                    index++
+                    continue
                 }
-                LiveSegment(
-                    position = segment.position,
-                    kind = segment.kind,
-                    sport = segment.sport,
-                    plannedStartMs = planned,
-                    durationMs = durationMs,
-                    startMs = start,
-                    confirmed = confirmedAt != null
-                ).also {
-                    planned += durationMs
-                    previousStart = start
-                    previousEnd = start + durationMs
+                val nextSport = (index + 1 until sorted.size).firstOrNull { sorted[it].sport != null }
+                val duration = durationOf(segment)
+                val natural = if (held && nextSport != null) {
+                    start + (duration * (1 + SPORT_OVERRUN_LIMIT)).toLong()
+                } else {
+                    start + duration
                 }
+                val nextConfirmed = nextSport?.let(::confirmedAt)?.coerceAtLeast(start)
+                val end = if (nextConfirmed != null) minOf(nextConfirmed, natural) else natural
+                live += segment.toLive(plannedStarts[index], start, end, segment.startedAt != null && started, held)
+                // Transitions jusqu'au sport suivant : d'elles-mêmes, à leur durée prévue, closes par son bouton.
+                cursor = end
+                val lastTransition = (nextSport ?: sorted.size) - 1
+                for (t in index + 1..lastTransition) {
+                    val transition = sorted[t]
+                    val transitionEnd = when {
+                        nextConfirmed == null -> cursor + durationOf(transition)
+                        t == lastTransition -> maxOf(cursor, nextConfirmed)
+                        else -> minOf(cursor + durationOf(transition), nextConfirmed)
+                    }
+                    live += transition.toLive(plannedStarts[t], cursor, transitionEnd, false, false)
+                    cursor = transitionEnd
+                }
+                index = lastTransition + 1
             }
             return SegmentTimeline(live)
         }
+
+        private fun durationOf(segment: SessionSegmentEntity): Long =
+            segment.durationMin.coerceAtLeast(0) * MS_PER_MINUTE
+
+        private fun SessionSegmentEntity.toLive(
+            plannedStartMs: Long,
+            startMs: Long,
+            endMs: Long,
+            confirmed: Boolean,
+            held: Boolean
+        ) = LiveSegment(
+            position = position,
+            kind = kind,
+            sport = sport,
+            plannedStartMs = plannedStartMs,
+            durationMs = durationOf(this),
+            startMs = startMs,
+            endMs = maxOf(startMs, endMs),
+            confirmed = confirmed,
+            held = held
+        )
 
         /**
          * Temps de séance (ms) d'une heure de début de segment enregistrée [wallMs] : inverse de [startedAtFor]

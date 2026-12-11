@@ -186,6 +186,14 @@ object SessionCapabilities {
         SessionFormat.MULTISPORT -> session.storedMultisportRequestOrNull() != null
     }
 
+    /**
+     * Triathlon qui se démarre **sans ravito ni horaires** (décision du porteur du 11/12/2026) : sans glucides à prendre
+     * (pas de ravito à composer, donc pas d'horaires), mais lisible ([canStart]) ; la séance en cours suit quand même ses
+     * segments et rappelle de boire selon sa soif.
+     */
+    fun startsWithoutSchedule(session: SessionEntity): Boolean =
+        session.format == SessionFormat.MULTISPORT && canStart(session) && !canComposeFueling(session)
+
     /** « Carte accompagnateur » : jamais pour un triathlon (maquette 085 § 2.7). */
     fun canShowCompanionCard(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
 

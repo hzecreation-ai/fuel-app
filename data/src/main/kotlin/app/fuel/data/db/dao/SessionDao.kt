@@ -523,6 +523,36 @@ abstract class SessionDao {
     )
     abstract suspend fun shiftSegmentStarts(sessionId: Long, byMs: Long): Int
 
+    /**
+     * Reprise d'un triathlon après une pause (ticket 085-e, défaut D2 de la QA), en une transaction : la séance reprise
+     * ([session], `pausedTotalMs` augmenté de la pause) et les débuts de segment confirmés décalés de [pauseMs].
+     */
+    @Transaction
+    open suspend fun resumeTriathlon(session: SessionEntity, pauseMs: Long) {
+        updateSession(session)
+        if (pauseMs != 0L) shiftSegmentStarts(session.id, pauseMs)
+    }
+
+    /**
+     * Fin d'un triathlon (ticket 085-e, défauts D2 et D3 de la QA), en une transaction : débuts de segment confirmés
+     * décalés de la pause finale [finalPauseMs] (arrêt en pause), prises [missedIntakeIds] encore en attente ou
+     * notifiées passées `MISSED` (les autres prises restent telles quelles, BUG-208), puis la séance terminée
+     * ([session]).
+     */
+    @Transaction
+    open suspend fun finishTriathlon(session: SessionEntity, finalPauseMs: Long, missedIntakeIds: List<Long>) {
+        if (finalPauseMs != 0L) shiftSegmentStarts(session.id, finalPauseMs)
+        if (missedIntakeIds.isNotEmpty()) markIntakesMissed(session.id, missedIntakeIds)
+        updateSession(session)
+    }
+
+    /** Comme [markMissed], limité aux prises [intakeIds] de la séance. */
+    @Query(
+        "UPDATE scheduled_intake SET status = 'MISSED' WHERE sessionId = :sessionId AND id IN (:intakeIds) " +
+            "AND status IN ('PENDING', 'FIRED')"
+    )
+    abstract suspend fun markIntakesMissed(sessionId: Long, intakeIds: List<Long>): Int
+
     /** Efface l'heure de début de tous les segments de la séance (aucun segment confirmé). */
     @Query("UPDATE session_segment SET startedAt = NULL WHERE sessionId = :sessionId")
     abstract suspend fun clearSegmentStarts(sessionId: Long): Int

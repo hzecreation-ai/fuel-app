@@ -18,11 +18,15 @@ object PlannedSessionStart {
         val session = item.session
         // Ticket 085-d1 (architecte § 7) : prédicat unique des séances qui se démarrent.
         if (!SessionCapabilities.canStart(session)) return false
-        // Même règle que la coche de « Horaires » (ticket 047).
-        if (PlannedSessionSteps.schedule(item) != StepState.DONE) return false
         if (session.status != SessionStatus.PLANNED) return false
-        // Ticket 084-g (CA5 bis, CA9) : rien à démarrer sans prise pendant.
-        if (item.nothingDuring) return false
+        // Ticket 085-e (décision du porteur du 11/12/2026) : un triathlon sans glucides se démarre sans ravito ni
+        // horaires (il n'y a rien à placer) ; on suit ses segments.
+        if (!SessionCapabilities.startsWithoutSchedule(session)) {
+            // Même règle que la coche de « Horaires » (ticket 047).
+            if (PlannedSessionSteps.schedule(item) != StepState.DONE) return false
+            // Ticket 084-g (CA5 bis, CA9) : rien à démarrer sans prise pendant.
+            if (item.nothingDuring) return false
+        }
         return !Instant.ofEpochMilli(session.plannedStartAt).atZone(zone).toLocalDate().isBefore(today)
     }
 }

@@ -4,6 +4,9 @@ import android.app.AlarmManager
 import android.app.Application
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
+import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.model.IntakeKind
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProductRepository
@@ -36,7 +39,8 @@ import org.robolectric.shadows.ShadowAlarmManager
 /**
  * Ticket 085-e : triathlon en cours sur une vraie base Room en mémoire et un vrai `AlarmManager` (Robolectric), avec
  * des horloges simulées : démarrage (natation confirmée, réglages figés par segment), rappels seulement à vélo et en
- * course, bouton qui confirme le premier segment non confirmé et recale les alarmes (en avance, en retard), pause.
+ * course, un appui par sport (« Je pars à vélo », « Je pars courir ») qui recale les alarmes (en avance, en retard, sans
+ * appui jusqu'à la limite de + 50 %), pauses (pendant l'attente comprise), « Sauté » sans report, fin de séance.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -135,12 +139,32 @@ class TriathlonLiveControllerTest {
 
     private fun segments() = runBlocking { sessions.segments(id) }
 
+    private fun press() = runBlocking { controller.startNextSegment(id) }
+
     /** Décalages (min) des rappels de prise publiés. */
     private fun intakeReminderMinutes() = live.reminders.filter { it.intakeId != null }.map { it.offsetSec / 60.0 }
 
-    private fun planned(shiftMin: Int = 0, shiftRunMin: Int = shiftMin) =
-        BIKE_INTAKES_MIN.map { (BIKE_START_MIN + it + shiftMin).toDouble() } +
-            RUN_INTAKES_MIN.map { (RUN_START_MIN + it + shiftRunMin).toDouble() }
+    private fun planned(shiftMin: Double = 0.0, shiftRunMin: Double = shiftMin) =
+        BIKE_INTAKES_MIN.map { BIKE_START_MIN + it + shiftMin } +
+            RUN_INTAKES_MIN.map { RUN_START_MIN + it + shiftRunMin }
+
+    /** Alarmes programmées = rappels publiés à venir, à leur heure (temps élapsé), [pausedMs] de pauses comprises. */
+    private fun assertAlarmsMatchReminders(pausedMs: Long = 0) = assertEquals(
+        live.reminders.map { elapsed0 + pausedMs + it.offsetSec * 1_000L }.filter { it > elapsed }.sorted(),
+        alarms.map { it.triggerAtMs }.filter { it > elapsed }.sorted()
+    )
+
+    /** Natation de 32 min ; sans appui, elle attend jusqu'à 48 min (+ 50 %), d'où + 16 min au vélo. */
+    private val swimMargin = TriathlonLiveFixtures.SWIM_MIN * SegmentTimeline.SPORT_OVERRUN_LIMIT
+
+    /**
+     * Vélo de 75 min démarré au bouton : sans « Je pars courir », il attend jusqu'à + 50 % (37,5 min), et la course
+     * avec lui.
+     */
+    private val bikeMargin = TriathlonLiveFixtures.BIKE_MIN * SegmentTimeline.SPORT_OVERRUN_LIMIT
+
+    /** Prises après « Je pars à vélo » décalé de [shiftMin] : la course attend en plus la marge du vélo. */
+    private fun afterBikeStart(shiftMin: Double) = planned(shiftMin, shiftMin + bikeMargin)
 
     @Test
     fun `start - swim confirmed at the start, settings frozen by segment, session settings stay null`() {
@@ -169,74 +193,138 @@ class TriathlonLiveControllerTest {
         runBlocking { sessions.update(sessions.get(id)!!.copy(sipRemindersEnabled = true)) }
         started()
         val reminders = live.reminders
-        assertEquals(planned(), intakeReminderMinutes())
-        val bike = (BIKE_START_MIN * 60) until ((BIKE_START_MIN + TriathlonLiveFixtures.BIKE_MIN) * 60)
-        val run = (RUN_START_MIN * 60)..((RUN_START_MIN + TriathlonLiveFixtures.RUN_MIN) * 60)
+        assertEquals(planned(swimMargin), intakeReminderMinutes())
+        val timeline = live.timeline!!
+        val bike = (timeline.segment(2)!!.startMs / 1_000).toInt() until (timeline.segment(2)!!.endMs / 1_000).toInt()
+        val run = (timeline.segment(4)!!.startMs / 1_000).toInt()..(timeline.segment(4)!!.endMs / 1_000).toInt()
         assertTrue(reminders.all { it.offsetSec in bike || it.offsetSec in run })
         // Glucides : pas avant 15 min de vélo ; eau (gorgées) possible dès le début du vélo.
+        val bikeStartSec = bike.first
         val firstCarbs = reminders.filter { it.intakeId != null }.minOf { it.offsetSec }
-        assertTrue(firstCarbs >= (BIKE_START_MIN + 15) * 60)
+        assertTrue(firstCarbs >= bikeStartSec + 15 * 60)
         val sips = reminders.filter { it.intakeId == null && it.offsetSec in bike }
         assertTrue("gorgées au vélo", sips.isNotEmpty())
-        assertTrue(sips.minOf { it.offsetSec } < (BIKE_START_MIN + 15) * 60)
+        assertTrue(sips.minOf { it.offsetSec } < bikeStartSec + 15 * 60)
         // Pas de boisson en course (aucune boisson emportée) ; clés uniques dans la séance.
         assertEquals(reminders.size, reminders.map { it.key }.toSet().size)
-        // Une alarme par rappel, à son heure.
-        assertEquals(
-            reminders.map { elapsed0 + it.offsetSec * 1_000L }.sorted(),
-            alarms.map { it.triggerAtMs }.sorted()
-        )
+        assertAlarmsMatchReminders()
         // Numérotation sur toute la séance : la première prise de la course est la 4e sur 5.
-        assertTrue(reminders.first { it.offsetSec == (RUN_START_MIN + 15) * 60 }.text.endsWith("4/5"))
+        assertTrue(
+            reminders.first {
+                it.offsetSec == ((RUN_START_MIN + 15 + swimMargin) * 60).toInt()
+            }.text.endsWith("4/5")
+        )
     }
 
     @Test
-    fun `late - T1 confirmed 5 min late shifts the remaining intakes and their alarms by 5 min`() {
+    fun `swim longer than planned - no bike reminder rings while still swimming (QA remark)`() {
+        runBlocking { sessions.update(sessions.get(id)!!.copy(sipRemindersEnabled = true)) }
         started()
-        advance(37 * min)
-        assertTrue(runBlocking { controller.startNextSegment(id) })
-        assertEquals(now, segments()[1].startedAt)
-        assertEquals(planned(5), intakeReminderMinutes())
-        assertEquals(planned(5), live.intakes.map { it.plannedOffsetSec / 60.0 })
-        assertEquals(
-            live.reminders.map { elapsed0 + it.offsetSec * 1_000L }.sorted(),
-            alarms.map { it.triggerAtMs }.sorted()
-        )
+        // Natation de 32 min prévue, encore dans l'eau à 46 min : aucune alarme avant la limite + T1 (52 min).
+        assertTrue(alarms.all { it.triggerAtMs >= elapsed0 + (48 + TriathlonLiveFixtures.T1_MIN) * min })
+        advance(46 * min)
+        runBlocking { controller.fireDue() }
+        assertTrue(effects.shown.isEmpty())
+        assertEquals(0, live.timeline!!.current(46 * min).position)
+        // Sortie de l'eau, T1, « Je pars à vélo » à 49 min : le vélo part de là (13 min de retard).
+        advance(3 * min)
+        assertTrue(press())
+        assertEquals(afterBikeStart(13.0), intakeReminderMinutes())
+        assertTrue(effects.shown.isEmpty())
+        assertAlarmsMatchReminders()
+    }
+
+    @Test
+    fun `late - Je pars a velo at 43 min shifts the remaining intakes and their alarms by 7 min`() {
+        started()
+        advance(43 * min)
+        assertTrue(press())
+        assertEquals(now, segments()[2].startedAt)
+        assertNull("T1 n'a pas d'appui", segments()[1].startedAt)
+        assertEquals(afterBikeStart(7.0), intakeReminderMinutes())
+        assertEquals(afterBikeStart(7.0), live.intakes.map { it.plannedOffsetSec / 60.0 })
+        assertAlarmsMatchReminders()
         // Heures enregistrées inchangées (l'historique garde le plan).
         val stored = runBlocking { sessions.getDetails(id)!! }.orderedIntakes().map { it.plannedOffsetSec / 60.0 }
         assertEquals(planned(), stored)
     }
 
     @Test
-    fun `early - T1 then bike confirmed early bring the intakes forward`() {
+    fun `early - Je pars a velo at 30 min brings the intakes 6 min forward`() {
         started()
         advance(30 * min)
-        runBlocking { controller.startNextSegment(id) }
-        assertEquals(planned(-2), intakeReminderMinutes())
-        // Vélo pris 1 min après T1 (prévu 4) : 5 min d'avance au total sur le vélo et la course.
-        advance(1 * min)
-        runBlocking { controller.startNextSegment(id) }
-        assertEquals(now, segments()[2].startedAt)
-        assertEquals(planned(-5), intakeReminderMinutes())
-        assertEquals(
-            live.reminders.map { elapsed0 + it.offsetSec * 1_000L }.sorted(),
-            alarms.map { it.triggerAtMs }.sorted()
-        )
+        assertTrue(press())
+        assertEquals(afterBikeStart(-6.0), intakeReminderMinutes())
+        assertAlarmsMatchReminders()
     }
 
     @Test
-    fun `the button never skips a segment and stops once the run is confirmed`() {
+    fun `the bike started by the athlete keeps its reminders until Je pars courir, the run waits`() {
         started()
-        // Passage automatique au vélo (36 min) sans appui : le bouton confirme d'abord T1, puis le vélo…
-        advance(40 * min)
-        runBlocking { controller.startNextSegment(id) }
-        assertNotNull(segments()[1].startedAt)
+        advance(36 * min)
+        press()
+        // Vélo prévu jusqu'à 111 min ; toujours à vélo à 125 min, sans appui : pas de passage à T2 ni à la course.
+        advance(89 * min)
+        assertEquals(2, live.timeline!!.current(125 * min).position)
+        // Course reportée à la limite du vélo (36 + 112,5 + T2 2 = 150,5) : aucun rappel de course avant.
+        assertEquals(afterBikeStart(0.0), intakeReminderMinutes())
+        assertTrue(live.reminders.none { it.offsetSec in (111 * 60 + 1)..(150 * 60) })
+        // « Je pars courir » à 125 min : la course part de là (12 min de retard sur le plan).
+        assertTrue(press())
+        assertEquals(planned(0.0, 12.0), intakeReminderMinutes())
+        assertAlarmsMatchReminders()
+        assertFalse("rien après la course", press())
+    }
+
+    @Test
+    fun `Je pars courir early - the bike reminders after the press are dropped, never added to the run`() {
+        started()
+        advance(36 * min)
+        press()
+        // Vélo écourté : « Je pars courir » à 90 min ; la 3e prise du vélo (96 min) n'est plus prescrite.
+        advance(54 * min)
+        assertTrue(press())
+        val runShift = 90.0 - RUN_START_MIN
+        assertEquals(
+            BIKE_INTAKES_MIN.take(2).map { BIKE_START_MIN + it.toDouble() } +
+                RUN_INTAKES_MIN.map { RUN_START_MIN + it + runShift },
+            intakeReminderMinutes()
+        )
+        assertEquals(4, live.intakes.size)
+        assertTrue(live.reminders.filter { it.key.startsWith("h2.") }.all { it.offsetSec <= 90 * 60 })
+        assertAlarmsMatchReminders()
+        // Prises de la course inchangées : 25 g chacune, rien de reporté.
+        assertTrue(live.intakes.filter { it.segmentPosition == 4 }.all { it.carbsG == 25.0 })
+    }
+
+    @Test
+    fun `run longer than planned - its reminders stop cleanly at the last planned intake`() {
+        started()
+        advance(36 * min)
+        press()
+        advance(77 * min)
+        press()
+        val runEndSec = (RUN_START_MIN + TriathlonLiveFixtures.RUN_MIN) * 60
+        assertTrue(live.reminders.all { it.offsetSec <= runEndSec })
+        // Course qui dure 30 min de plus : rien à rappeler, aucune alarme reprogrammée, toujours la course.
+        advance((TriathlonLiveFixtures.RUN_MIN + 30) * min)
+        alarms.toList().forEach { alarmManager.cancel(it.operation!!) }
+        runBlocking { controller.reschedule() }
+        assertTrue(alarms.isEmpty())
+        assertEquals(4, live.timeline!!.current((RUN_START_MIN + TriathlonLiveFixtures.RUN_MIN + 30) * min).position)
+        assertNull(live.nextReminder(now))
+    }
+
+    @Test
+    fun `the button names the next sport - after an automatic passage to the bike it starts the run`() {
+        started()
+        // Sans appui, vélo à 52 min (limite de la natation + T1) ; à 60 min le bouton démarre la course.
+        advance(60 * min)
+        assertTrue(press())
+        assertNull(segments()[1].startedAt)
         assertNull(segments()[2].startedAt)
-        runBlocking { controller.startNextSegment(id) }
-        runBlocking { controller.startNextSegment(id) }
-        runBlocking { controller.startNextSegment(id) }
-        assertTrue(segments().all { it.startedAt != null })
-        assertFalse(runBlocking { controller.startNextSegment(id) })
+        assertEquals(now, segments()[4].startedAt)
+        assertFalse(press())
         assertFalse(runBlocking { controller.startNextSegment(id + 1) })
     }
 
@@ -246,35 +334,45 @@ class TriathlonLiveControllerTest {
         advance(20 * min)
         runBlocking { controller.pause() }
         advance(10 * min)
-        // Bouton pendant la pause, à 20 min de séance : T1 commence à 20 min (12 min d'avance), pris en compte à la reprise.
-        runBlocking { controller.startNextSegment(id) }
-        assertEquals(planned(-12), intakeReminderMinutes())
+        // Bouton pendant la pause, à 20 min de séance : le vélo commence à 20 min (16 min d'avance), pris en compte.
+        press()
+        assertEquals(afterBikeStart(-16.0), intakeReminderMinutes())
         runBlocking { controller.resume() }
-        assertEquals(now, segments()[1].startedAt)
-        assertEquals(planned(-12), intakeReminderMinutes())
-        assertEquals(
-            live.reminders.map { elapsed0 + 10 * min + it.offsetSec * 1_000L }.sorted(),
-            alarms.map { it.triggerAtMs }.sorted()
-        )
-        // Nouvelle pause de 7 min après la confirmation : les débuts confirmés ne bougent pas en temps de séance.
+        assertEquals(now, segments()[2].startedAt)
+        assertEquals(afterBikeStart(-16.0), intakeReminderMinutes())
+        assertAlarmsMatchReminders(10 * min)
+        // Nouvelle pause de 7 min après l'appui : les débuts confirmés ne bougent pas en temps de séance.
         advance(5 * min)
         runBlocking { controller.pause() }
         advance(7 * min)
         runBlocking { controller.resume() }
-        val timeline = live.timeline!!
-        assertEquals(20 * min, timeline.segment(1)!!.startMs)
-        assertEquals(planned(-12), intakeReminderMinutes())
-        assertEquals(
-            live.reminders.map { elapsed0 + 17 * min + it.offsetSec * 1_000L }.sorted(),
-            alarms.map { it.triggerAtMs }.sorted()
-        )
+        assertEquals(20 * min, live.timeline!!.segment(2)!!.startMs)
+        assertEquals(afterBikeStart(-16.0), intakeReminderMinutes())
+        assertAlarmsMatchReminders(17 * min)
+    }
+
+    @Test
+    fun `pause while the swim waits for the button - not lateness, limit in session time`() {
+        started()
+        advance(40 * min)
+        runBlocking { controller.pause() }
+        advance(15 * min)
+        runBlocking { controller.resume() }
+        // 40 min de séance : toujours la natation (limite à 48 min de séance, pas d'horloge).
+        assertEquals(0, live.timeline!!.current(ReminderPlan.elapsedMs(live.session, now)).position)
+        assertEquals(planned(swimMargin), intakeReminderMinutes())
+        advance(3 * min)
+        press()
+        // Vélo à 43 min de séance : 7 min de retard, la pause n'en est pas.
+        assertEquals(afterBikeStart(7.0), intakeReminderMinutes())
+        assertAlarmsMatchReminders(15 * min)
     }
 
     @Test
     fun `cancelling the triathlon clears the confirmed segments`() {
         started()
         advance(33 * min)
-        runBlocking { controller.startNextSegment(id) }
+        press()
         assertEquals(id, runBlocking { controller.cancel() })
         assertTrue(segments().all { it.startedAt == null })
         assertEquals(SessionStatus.PLANNED, runBlocking { sessions.get(id)!! }.status)
@@ -283,14 +381,72 @@ class TriathlonLiveControllerTest {
     @Test
     fun `an alarm in the bike fires its reminder at the shifted time`() {
         started()
-        advance(37 * min)
-        runBlocking { controller.startNextSegment(id) }
-        // Première prise du vélo : 36 + 20 + 5 = 61 min.
+        advance(43 * min)
+        press()
+        // Première prise du vélo : 36 + 20 + 7 = 63 min.
         val first = live.reminders.first { it.intakeId != null }
-        assertEquals(61 * 60, first.offsetSec)
-        advance(24 * min)
+        assertEquals(63 * 60, first.offsetSec)
+        advance(20 * min)
         runBlocking { controller.onAlarm(id, first.key) }
         assertEquals(listOf(first.key), effects.shown)
+    }
+
+    @Test
+    fun `Sauté never carries the intake over nor adds it to the next one`() {
+        started()
+        advance(36 * min)
+        press()
+        val before = live
+        val first = before.intakes.first()
+        advance(20 * min)
+        runBlocking { controller.onAlarm(id, "i${first.id}") }
+        assertEquals(IntakeStatus.FIRED, runBlocking { controller.decide(id, first.id, IntakeStatus.SKIPPED) })
+        val after = live
+        // Mêmes prises, mêmes heures, mêmes glucides ; aucun rappel ajouté ni déplacé.
+        assertEquals(
+            before.intakes.drop(1).map { Triple(it.id, it.plannedOffsetSec, it.carbsG) },
+            after.intakes.filter { it.id != first.id }.map { Triple(it.id, it.plannedOffsetSec, it.carbsG) }
+        )
+        assertEquals(before.reminders, after.reminders)
+        assertEquals(IntakeStatus.SKIPPED, after.statuses[first.id])
+        val stored = runBlocking { sessions.getDetails(id)!! }.orderedIntakes()
+        assertTrue(stored.all { it.carbsG == 25.0 })
+        assertEquals(planned(), stored.map { it.plannedOffsetSec / 60.0 })
+    }
+
+    @Test
+    fun `finish - only the intakes of the bike and the run become not confirmed (QA D3, BUG-208)`() {
+        // Une prise rangée en natation (que l'écran Horaires ne produit pas aujourd'hui).
+        val swimIntakeId = runBlocking {
+            db.sessionDao().insertIntakes(
+                listOf(
+                    ScheduledIntakeEntity(
+                        sessionId = id,
+                        plannedOffsetSec = 10 * 60,
+                        kind = IntakeKind.DRINK,
+                        label = "Eau",
+                        carbsG = 0.0,
+                        waterMl = 100.0,
+                        sodiumMg = 0.0,
+                        segmentPosition = 0
+                    )
+                )
+            ).single()
+        }
+        started()
+        advance(36 * min)
+        press()
+        advance(54 * min)
+        // « Je pars courir » à 90 min : la 3e prise du vélo n'est plus prescrite.
+        press()
+        val dropped = runBlocking { sessions.getDetails(id)!! }.orderedIntakes()
+            .first { it.segmentPosition == 2 && it.plannedOffsetSec == (BIKE_START_MIN + 60) * 60 }.id
+        assertEquals(id, runBlocking { controller.stop() })
+        val statuses = runBlocking { sessions.getDetails(id)!! }.orderedIntakes().associate { it.id to it.status }
+        assertEquals(IntakeStatus.PENDING, statuses[swimIntakeId])
+        assertEquals(IntakeStatus.PENDING, statuses[dropped])
+        assertEquals(4, statuses.values.count { it == IntakeStatus.MISSED })
+        assertEquals(SessionStatus.DONE, runBlocking { sessions.get(id)!! }.status)
     }
 
     // --- Revue + QA du 085-e ---
@@ -308,35 +464,31 @@ class TriathlonLiveControllerTest {
 
         started()
         assertEquals(start, segments()[0].startedAt)
-        assertEquals(planned(), intakeReminderMinutes())
+        assertEquals(planned(swimMargin), intakeReminderMinutes())
     }
 
     @Test
-    fun `QA - process killed after a late T1 - the restarted controller keeps the shift and its alarms`() {
+    fun `QA - process killed after a late bike start - the restarted controller keeps the shift and its alarms`() {
         started()
-        advance(37 * min)
-        runBlocking { controller.startNextSegment(id) }
-        // Processus tué, alarmes perdues ; relance à 0:40 (pas de redémarrage du téléphone : même horloge élapsée).
+        advance(43 * min)
+        press()
+        // Processus tué, alarmes perdues ; relance à 0:46 (pas de redémarrage du téléphone : même horloge élapsée).
         advance(3 * min)
         alarms.toList().forEach { alarmManager.cancel(it.operation!!) }
         controller = newController()
         runBlocking { controller.reschedule() }
-        assertEquals(planned(5), intakeReminderMinutes())
-        assertEquals(planned(5), live.intakes.map { it.plannedOffsetSec / 60.0 })
-        assertEquals(
-            live.reminders.filter { it.offsetSec * 1_000L > 40 * min }.map { elapsed0 + it.offsetSec * 1_000L }
-                .sorted(),
-            alarms.map { it.triggerAtMs }.sorted()
-        )
-        // Le bouton reprend au segment suivant (le vélo), jamais T1 une seconde fois.
-        assertEquals(2, live.timeline!!.next()!!.position)
+        assertEquals(afterBikeStart(7.0), intakeReminderMinutes())
+        assertEquals(afterBikeStart(7.0), live.intakes.map { it.plannedOffsetSec / 60.0 })
+        assertAlarmsMatchReminders()
+        // Le bouton démarre ensuite la course, jamais le vélo une seconde fois.
+        assertEquals(4, live.timeline!!.next(46 * min)!!.position)
     }
 
     @Test
     fun `QA - stopped while paused - the confirmed starts keep their session time`() {
         started()
-        advance(37 * min)
-        runBlocking { controller.startNextSegment(id) }
+        advance(43 * min)
+        press()
         advance(5 * min)
         runBlocking { controller.pause() }
         advance(10 * min)
@@ -347,6 +499,6 @@ class TriathlonLiveControllerTest {
         // Même convention que les heures prévues des prises (`startedAt + pausedTotalMs + temps de séance`).
         val timeline = SegmentTimeline.of(session, segments())!!
         assertEquals(0L, timeline.segment(0)!!.startMs)
-        assertEquals(37 * min, timeline.segment(1)!!.startMs)
+        assertEquals(43 * min, timeline.segment(2)!!.startMs)
     }
 }

@@ -72,9 +72,15 @@ data class LiveSessionUi(
     /** Triathlon en cours ou prêt (ticket 085-e). */
     val triathlon: Boolean get() = timeline != null
 
-    /** Durée prévue de la séance (ms) : fin effective des segments d'un triathlon, sinon la durée de la séance. */
-    val plannedDurationMs: Long
-        get() = timeline?.endMs ?: ((session?.durationMin ?: 0) * UI_MS_PER_MINUTE)
+    /**
+     * Durée prévue de la séance (ms) à l'instant [nowMs] : fin des segments d'un triathlon recalée sur les appuis, sans la
+     * marge d'un sport en cours qui n'a pas dépassé sa durée prévue (`SegmentTimeline.projectedEndMs`) ; sinon la durée
+     * de la séance.
+     */
+    fun plannedDurationMs(nowMs: Long): Long {
+        val timeline = timeline ?: return (session?.durationMin ?: 0) * UI_MS_PER_MINUTE
+        return timeline.projectedEndMs(session?.let { LiveSessionModel.elapsedMs(it, nowMs) } ?: 0)
+    }
 
     val paused: Boolean get() = session?.status == SessionStatus.PAUSED
 

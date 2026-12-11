@@ -70,7 +70,8 @@ data class PlannedSession(
 ) {
     /**
      * Ticket 085-d1 : séance qui se consulte et se modifie seulement (un triathlon sans glucides à prendre ou illisible) :
-     * ni « Horaires », ni « Démarrer » ; l'appui ouvre son résultat. Ticket 085-d2 : un triathlon avec des glucides à
+     * ni « Horaires », ni « Démarrer » ; l'appui ouvre son résultat (ticket 085-e, décision du porteur du 11/12/2026 : un
+     * triathlon sans glucides lisible se démarre quand même, `SessionCapabilities.startsWithoutSchedule`). Ticket 085-d2 : un triathlon avec des glucides à
      * prendre propose d'abord « Composer le ravito » ; ticket 085-d3 : puis ses « Horaires » ; ticket 085-e : puis
      * « Démarrer », comme une séance simple.
      */

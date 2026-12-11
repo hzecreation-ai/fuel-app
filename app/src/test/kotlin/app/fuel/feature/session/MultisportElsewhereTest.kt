@@ -275,11 +275,28 @@ class MultisportElsewhereTest {
         val unreadable = item.copy(session = triathlon().copy(inputsJson = "{oops"))
         assertFalse(PlannedSessionStart.canStart(unreadable, LocalDate.of(2026, 11, 25), zone))
 
-        // Sans glucides à prendre : toujours consulté seulement.
-        val nothing = PlannedSession(triathlon().copy(targetCarbsTotalG = 0.0), hasPlan = true)
+        // Sans glucides à prendre : ni ravito ni horaires, mais « Démarrer » (décision du porteur du 11/12/2026), sans
+        // plan ni horaires ; illisible, toujours consulté seulement.
+        val nothing = PlannedSession(triathlon().copy(targetCarbsTotalG = 0.0), hasPlan = false)
         assertTrue(nothing.consultOnly)
-        assertEquals(HeroStep.CONSULT, nothing.heroStep())
+        assertEquals(HeroStep.FOLLOW, nothing.heroStep())
         assertFalse(PlannedSessionSteps.scheduleEnabled(nothing))
+        assertTrue(PlannedSessionStart.canStart(nothing, LocalDate.of(2026, 11, 25), zone))
+        assertTrue(SessionCapabilities.canStart(nothing.session))
+        assertFalse(PlannedSessionStart.canStart(nothing, LocalDate.of(2026, 11, 28), zone))
+        val nothingUnreadable = nothing.copy(session = nothing.session.copy(inputsJson = "{oops"))
+        assertEquals(HeroStep.CONSULT, nothingUnreadable.heroStep())
+        assertFalse(PlannedSessionStart.canStart(nothingUnreadable, LocalDate.of(2026, 11, 25), zone))
+    }
+
+    @Test
+    fun `a triathlon without carbs starts and follows its segments, with no reminder (085-e)`() {
+        runBlocking { sessions.update(triathlon().copy(targetCarbsTotalG = 0.0)) }
+        val controller = controller()
+        assertEquals(StartResult.Started, runBlocking { controller.start(triathlonId) })
+        val live = controller.live.value!!
+        assertTrue(live.reminders.isEmpty())
+        assertEquals(5, live.timeline!!.segments.size)
     }
 
     private object NoActions : LiveSessionActions {

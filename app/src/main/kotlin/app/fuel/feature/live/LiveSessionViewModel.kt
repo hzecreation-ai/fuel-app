@@ -80,7 +80,7 @@ class LiveSessionViewModel(
             return LiveSessionUi(
                 loading = false,
                 session = details.session,
-                intakes = timeline.effective(details.orderedIntakes()),
+                intakes = timeline.prescribed(details.orderedIntakes()),
                 products = products,
                 degraded = degraded(),
                 intervalMin = segments.firstOrNull { it.sport == details.session.sport }?.intakeIntervalMin

@@ -92,8 +92,8 @@ interface LiveSessionActions {
     suspend fun undo(sessionId: Long, intakeId: Long, previous: IntakeStatus)
 
     /**
-     * Triathlon (ticket 085-e) : bouton « Je pars en vélo » de la séance [sessionId] ; confirme le premier segment non
-     * confirmé et recale les rappels restants. `false` si rien n'a changé (pas un triathlon, tous confirmés…).
+     * Triathlon (ticket 085-e) : bouton « Je pars à vélo » / « Je pars courir » de la séance [sessionId] ; démarre le
+     * prochain sport et recale les rappels restants. `false` si rien n'a changé (pas un triathlon, pendant la course…).
      */
     suspend fun startNextSegment(sessionId: Long): Boolean = false
 }
@@ -305,13 +305,14 @@ class LiveSessionController(
             pausedAt = null,
             pausedTotalMs = session.pausedTotalMs + pauseMs
         )
-        sessions.update(resumed)
         // Ticket 085-e : les débuts de segment confirmés suivent la même convention que les heures prévues des prises
         // (`startedAt + pausedTotalMs + temps de séance`) ; décalés de la pause, leur temps de séance ne change pas.
+        // Une seule transaction (défaut D2 de la QA) : un processus tué entre les deux écritures ne les désaccorde pas.
         val updated = if (snapshot.segments.isNotEmpty()) {
-            if (pauseMs > 0) sessions.shiftSegmentStarts(session.id, pauseMs)
+            sessions.resumeTriathlon(resumed, pauseMs)
             load(resumed) ?: snapshot.copy(session = resumed)
         } else {
+            sessions.update(resumed)
             snapshot.copy(session = resumed)
         }
         scheduleUpcoming(updated)
@@ -319,18 +320,19 @@ class LiveSessionController(
     }
 
     /**
-     * Triathlon (ticket 085-e, ADR 014 § 4) : le bouton qui nomme le segment qu'il démarre (« Je pars en vélo »)
-     * confirme le **premier** segment non confirmé (même après un passage automatique en avance : aucun segment
-     * sauté). Il pose son heure de début ([SegmentTimeline.startedAtFor] : l'heure réelle, ou le début de la pause en
-     * cours) ; les prises de ce segment et des suivants sont décalées de l'écart réel / prévu ([SegmentTimeline]) et
-     * leurs alarmes reprogrammées. Les heures enregistrées des prises ne changent pas. Sans effet pour une autre séance,
-     * une séance simple ou quand tous les segments sont confirmés.
+     * Triathlon (ticket 085-e, ADR 014 § 4 amendé par le porteur le 11/12/2026) : **un appui par sport**. Le bouton
+     * nomme le prochain sport (« Je pars à vélo » pendant la natation ou T1, « Je pars courir » pendant le vélo ou T2,
+     * [SegmentTimeline.next]) et pose son heure de début ([SegmentTimeline.startedAtFor] : l'heure réelle, ou le début
+     * de la pause en cours) ; le sport précédent et la transition se terminent à cet instant. Les prises de ce sport et
+     * des suivants sont décalées de l'écart réel / prévu ([SegmentTimeline]) et leurs alarmes reprogrammées ; celles du
+     * sport terminé en avance tombées après l'appui ne sont plus rappelées. Les heures enregistrées des prises ne
+     * changent pas. Sans effet pour une autre séance, une séance simple ou pendant la course.
      */
     override suspend fun startNextSegment(sessionId: Long): Boolean = mutex.withLock {
         val snapshot = activeSnapshot() ?: return false
         if (snapshot.session.id != sessionId) return false
-        val next = snapshot.timeline?.next() ?: return false
         val session = snapshot.session
+        val next = snapshot.timeline?.next(ReminderPlan.elapsedMs(session, clock())) ?: return false
         if (!sessions.setSegmentStartedAt(session.id, next.position, SegmentTimeline.startedAtFor(session, clock()))) {
             return false
         }
@@ -530,19 +532,36 @@ class LiveSessionController(
         val finalPauseMs =
             if (session.status == SessionStatus.PAUSED) (now - (session.pausedAt ?: now)).coerceAtLeast(0) else 0
         val pausedTotal = session.pausedTotalMs + finalPauseMs
-        // Ticket 085-e (revue) : arrêtée en pause, la pause finale entre dans `pausedTotalMs` ; les débuts de segment
-        // confirmés sont décalés d'autant, comme à la reprise, pour garder leur temps de séance.
-        if (session.format == SessionFormat.MULTISPORT && finalPauseMs > 0) {
-            sessions.shiftSegmentStarts(session.id, finalPauseMs)
+        val ended = session.copy(status = status, endedAt = now, pausedAt = null, pausedTotalMs = pausedTotal)
+        if (session.format == SessionFormat.MULTISPORT) {
+            // Ticket 085-e : en une transaction (défaut D2 de la QA) ; arrêtée en pause, la pause finale entre dans
+            // `pausedTotalMs` et les débuts de segment confirmés en sont décalés, comme à la reprise (revue) ; seules
+            // les prises encore prescrites des segments avec rappels (vélo, course) passent « Non confirmé » (défaut D3,
+            // comme BUG-208 : rien en natation ni en transition).
+            sessions.finishTriathlon(ended, finalPauseMs, triathlonIntakesToClose(session))
+        } else {
+            // BUG-208 : un sport sans rappel pendant l'effort (natation) ne suit pas ses prises (l'appli prescrit, elle
+            // ne contrôle pas) : ses arrêts restent prévus, jamais « Non confirmé ».
+            if (session.sport.remindersDuringEffort) sessions.markMissed(session.id)
+            sessions.update(ended)
         }
-        // BUG-208 : un sport sans rappel pendant l'effort (natation) ne suit pas ses prises (l'appli prescrit, elle ne
-        // contrôle pas) : ses arrêts restent prévus, jamais « Non confirmé ».
-        if (session.sport.remindersDuringEffort) sessions.markMissed(session.id)
-        sessions.update(session.copy(status = status, endedAt = now, pausedAt = null, pausedTotalMs = pausedTotal))
         device.clear()
         effects.cancelReminders()
         _live.value = null
         effects.syncService(null)
+    }
+
+    /**
+     * Prises d'un triathlon à marquer « Non confirmé » à la fin (défaut D3 de la QA) : celles, encore prescrites
+     * ([SegmentTimeline.prescribed]), des segments avec rappels pendant l'effort ; jamais une prise rangée en natation ou
+     * en transition (BUG-208), ni une prise du vélo que « Je pars courir » a retirée.
+     */
+    private suspend fun triathlonIntakesToClose(session: SessionEntity): List<Long> {
+        val details = sessions.getDetails(session.id) ?: return emptyList()
+        val timeline = SegmentTimeline.of(session, sessions.segments(session.id)) ?: return emptyList()
+        return timeline.prescribed(details.orderedIntakes())
+            .filter { timeline.segmentOf(it).remindersDuringEffort }
+            .map { it.id }
     }
 
     private fun scheduleUpcoming(snapshot: LiveSnapshot) {
@@ -580,7 +599,7 @@ class LiveSessionController(
                 { sport -> ReminderWording.of(context.resources, sport) },
                 formats
             )
-            val intakes = SegmentTimeline.of(session, segments)?.effective(details.orderedIntakes())
+            val intakes = SegmentTimeline.of(session, segments)?.prescribed(details.orderedIntakes())
                 ?: details.orderedIntakes()
             return LiveSnapshot(session, plan, intakes, segments)
         }

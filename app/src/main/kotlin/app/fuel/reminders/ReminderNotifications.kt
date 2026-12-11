@@ -37,6 +37,7 @@ object ReminderNotifications {
     private const val INTAKE_NOTIFICATION_BASE = 10_000
     private const val INTAKE_NOTIFICATION_RANGE = 100_000
     private const val OPEN_APP_REQUEST_CODE = 1
+    private const val MS_PER_MINUTE = 60_000L
     private val VIBRATION = longArrayOf(0, 400, 200, 400)
 
     fun reminderNotificationId(key: String): Int =
@@ -212,13 +213,17 @@ object ReminderNotifications {
         return builder.build()
     }
 
-    /** Titre de la notification d'un triathlon en cours : « Vélo · 0:23 » (segment et temps passé dedans, ticket 085-e). */
+    /**
+     * Titre de la notification d'un triathlon en cours : « Vélo · 23 min » (segment et minutes entières passées dedans,
+     * ticket 085-e ; « 1 h 05 » au-delà d'une heure, avis du PO du 11/12/2026).
+     */
     fun liveSegmentTitle(context: Context, timeline: SegmentTimeline, elapsedMs: Long): String {
         val segment = timeline.current(elapsedMs)
+        val minutes = (elapsedMs - segment.startMs).coerceAtLeast(0) / MS_PER_MINUTE
         return context.getString(
             R.string.live_tri_notification_title,
             context.getString(segment.labelRes()),
-            ReminderPlan.formatSessionTime(elapsedMs - segment.startMs)
+            SessionFormat.duration(context.resources, minutes.toDouble())
         )
     }
 

@@ -482,7 +482,7 @@ private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (
         StatusPillState.Neutral to R.string.home_hero_schedule_todo
     }
 
-    HeroStep.READY -> null
+    HeroStep.READY, HeroStep.FOLLOW -> null
 
     // Ticket 084-g (CA9) : « Rien pendant », pas de triangle de démarrage.
     HeroStep.NOTHING_DURING -> StatusPillState.Neutral to R.string.home_week_nothing_during

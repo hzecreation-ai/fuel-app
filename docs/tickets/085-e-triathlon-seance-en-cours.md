@@ -1,6 +1,6 @@
 # Ticket 085-e — Triathlon : séance en cours à segments
 
-- **Statut** : En revue (11/12/2026)
+- **Statut** : En revue (11/12/2026, 2e passe : décisions du porteur du 11/12 appliquées)
 - **Taille** : M
 - **Dépendances** : 085-d
 - **Parent** : 085 (ADR 014 § 4), 015 (séance en cours), 084-g (séance sans rappel)
@@ -11,8 +11,11 @@ Suivre un triathlon en cours : échéancier global, passage de segment automatiq
 ## Critères d'acceptation
 - [x] Horaires des prises sur l'axe de temps global (`scheduled_intake.plannedOffsetSec`), chaque prise rattachée à son segment (`segmentPosition`).
 - [x] `remindersDuringEffort` lu par segment : aucun rappel ni vibration pendant la natation, T1 et T2 ; premiers glucides 15 min après le début du vélo (eau possible dès le départ), rien de bloqué en fin de vélo ; course : rien les 10 premières ni les 15 dernières minutes ; réglages pris dans le résultat du segment, jamais `scheduleFor(session.sport)`.
-- [x] Passage automatique au segment suivant à la durée prévue.
-- [x] Bouton qui nomme le segment qu'il démarre (« Je pars en vélo ») : confirme le premier segment non confirmé, pose son `startedAt` et décale les prises restantes de l'écart réel / prévu (testé avec une horloge simulée, en avance et en retard) ; compatible avec la pause.
+- [x] Passage automatique : transitions toujours d'elles-mêmes ; un sport démarré par l'athlète (natation au départ, vélo et course au bouton) attend l'appui du sport suivant jusqu'à sa durée prévue + 50 % (`SegmentTimeline.SPORT_OVERRUN_LIMIT`), puis passe seul ; un sport passé seul passe au suivant à sa durée prévue (décision du porteur du 11/12/2026, point 2).
+- [x] **Un appui par sport** (décision du porteur du 11/12/2026, point 1) : « Je pars à vélo » pendant la natation ou T1, « Je pars courir » pendant le vélo ou T2, aucun pendant la course ; il pose le `startedAt` du sport, termine le sport précédent et la transition, et décale les prises restantes de l'écart réel / prévu (horloge simulée : en avance, en retard, sans appui jusqu'à la limite, pause pendant l'attente) ; compatible avec la pause.
+- [x] Pas de rappel du vélo pendant que l'athlète nage encore ; rappels du vélo jusqu'à l'appui « Je pars courir » ou la limite ; ceux d'un vélo écourté par l'appui s'arrêtent à l'appui (jamais reportés sur la course) ; ceux de la course s'arrêtent à sa dernière prise prévue si elle dure plus.
+- [x] Triathlon sans glucides démarrable depuis l'accueil (« Démarrer » + « Voir les conseils ») : segments suivis, « Bois selon ta soif. » au vélo et en course (décision du porteur du 11/12/2026, point 3).
+- [x] Reprise et fin d'un triathlon en une transaction (défaut D2) ; à la fin, « Non confirmé » seulement pour les prises encore prescrites du vélo et de la course (défaut D3, BUG-208) ; « Sauté » ne reporte jamais une prise ni ne l'ajoute à la suivante (test).
 - [x] Notification persistante : segment courant et temps écoulé ; gorgées seulement sur les segments où l'on boit.
 - [x] L'appli prescrit sans demander de confirmer les prises.
 - [x] Séance simple en cours inchangée, natation seule comprise (pas de service ni de rappel, 084-g).
@@ -70,6 +73,55 @@ Branche `feature/085-e-triathlon-seance-en-cours` (partie de `develop` à `bd6b5
 ### Points pour l'architecte
 - `session_segment.startedAt` suit la convention des heures prévues (`startedAt + pausedTotalMs + temps de séance`) : c'est l'heure réelle du début tant qu'aucune pause ne suit ; après une pause, elle est décalée de la pause (seul moyen, sans nouvelle colonne, de garder le temps de séance du début). L'export (085-f) écrit donc cette valeur. Une colonne « temps de séance au début » serait plus juste mais demanderait une migration 11 → 12.
 - `docs/architecture.md` (§ rappels, « Triathlon … ticket 085-e — prévu ») est à passer en « livré » par l'architecte.
+
+## Décisions du porteur (11/12/2026)
+Elles **amendent l'ADR 014 § 4** (« le bouton confirme le premier segment non confirmé ; passage automatique à la durée prévue ») sur ces points ; l'ADR lui-même est à mettre à jour par l'architecte.
+1. **Un seul appui par sport.** Pendant la natation ou T1, le bouton dit « Je pars à vélo » ; pendant le vélo ou T2, « Je pars courir ». Un appui confirme le départ du sport (et donc la fin de la transition qui le précède). Les transitions passent d'elles-mêmes, sans appui. Plus de « Je sors de l'eau » / « Je pose le vélo ».
+2. **Segment plus long que prévu, avant la 1.1.0.** Le sport en cours ne passe plus automatiquement au suivant à sa durée prévue tant que l'athlète n'a pas appuyé, dans la limite d'environ + 50 % de la durée prévue du sport (au-delà, passage automatique). La natation compte comme démarrée par « Démarrer la séance ».
+3. **Triathlon sans glucides démarrable** depuis l'accueil (et depuis les horaires) : on suit quand même les segments et l'eau.
+
+Textes du PO appliqués (avis `docs/revues/2026-12-11-085e-po.md`) : `live_tri_start_bike` « Je pars à vélo », `live_tri_start_run` « Je pars courir », `live_tri_quiet_swim` « Rien à prendre pendant la natation. », `live_tri_quiet_transition` « Rien à prendre pendant la transition. » ; `live_tri_start_swim`, `live_tri_start_t1`, `live_tri_start_t2` retirées.
+
+## Réalisation, 2e passe (11/12/2026, développeur)
+### Axe de temps (`SegmentTimeline`)
+- `LiveSegment` porte sa fin effective (`endMs`), sa fin à la durée prévue (`expectedEndMs`) et `held` (sport démarré par l'athlète : la natation dès que la séance a démarré, le vélo et la course quand leur `startedAt` est posé).
+- Un sport `held` finit à l'appui du sport suivant, sinon à `début + durée × (1 + SPORT_OVERRUN_LIMIT)` (constante unique, 0,5, testée) ; un sport passé seul finit à sa durée prévue ; la course, dernier sport, n'a pas de marge. Les transitions suivent la fin du sport à leur durée prévue et sont closes par l'appui du sport suivant (durée nulle si l'appui tombe avant). L'heure posée sur une transition n'est plus lue.
+- L'axe ne dépend pas de l'heure : sans appui, les prises du sport suivant sont **planifiées après la limite** (natation M de 32 min : vélo à 52 min au lieu de 36 ; vélo démarré au bouton sans « Je pars courir » : course après 75 × 1,5 min). L'appui recale tout. C'est ce qui empêche les rappels du vélo de sonner pendant la natation (remarque de la QA).
+- `next(elapsedMs)` : premier sport après le segment en cours (vélo pendant natation/T1, course pendant vélo/T2, rien pendant la course ; après un passage seul au vélo, le bouton démarre la course).
+- `projectedEndMs(elapsedMs)` : fin affichée (chrono, « fin dans ») sans la marge d'un sport en cours qui n'a pas dépassé sa durée prévue ; elle recule avec le dépassement.
+- `prescribed(intakes)` : prises à leur heure effective sans les prises **en attente** tombées après la fin effective de leur segment (vélo écourté par « Je pars courir ») ; écran et contrôleur lisent ces prises.
+### Rappels et contrôleur
+- `LiveReminders.buildTriathlon` : rappels d'un segment gardés jusqu'à sa fin effective (`offset ≤ endMs`).
+- `startNextSegment` : sport donné par `next` au temps de séance courant (pause comprise : temps figé).
+- D2 : `SessionDao.resumeTriathlon` (séance + décalage des débuts) et `SessionDao.finishTriathlon` (décalage de la pause finale + prises « Non confirmé » + séance terminée), chacune `@Transaction`.
+- D3 : à la fin, `markIntakesMissed` sur les seules prises prescrites des segments avec rappels pendant l'effort ; une prise en natation / transition ou retirée par « Je pars courir » reste « prévue » (comme BUG-208).
+### Écran, notification, accueil
+- Bloc segment : « Vélo · 23 min sur 1 h 15 », « Puis T2 dans 52 min » (format `SessionFormat.duration`, avis du PO § 4 : minutes passées à l'inférieur, restantes au supérieur) ; le compte à rebours disparaît quand un sport démarré par l'athlète dépasse sa durée prévue ; bouton « Je pars à vélo » / « Je pars courir » ; « Bois selon ta soif. » (`result_tri_drink_to_thirst`, texte déjà validé) sur un vélo ou une course sans prise.
+- Notification : titre « Vélo · 23 min » (même format).
+- Accueil : `SessionCapabilities.startsWithoutSchedule` (triathlon lisible sans glucides) ; étape `HeroStep.FOLLOW` : « Démarrer » + « Voir les conseils », icône « lecture » de la liste, disque « prête » du calendrier.
+### Écarts / points ouverts
+- « Démarrer » **depuis les horaires** pour un triathlon sans glucides : pas d'écran Horaires pour lui (`canSchedule` faux : aucun ravito, rien à placer) ; il démarre depuis l'accueil (bloc héros et icône « lecture » de la liste). Ouvrir l'écran Horaires sans ravito serait un autre ticket.
+- « Suivre l'eau » d'un triathlon sans glucides = la phrase « Bois selon ta soif. » au vélo et en course, sans rappel (l'avis du PO : l'eau y est un repère sans rappel ; sans ravito, aucune boisson ni piste « boire en continu »).
+- La marge ne s'applique qu'à un sport **démarré par l'athlète** (lecture de l'avis du PO : « quand le sport en cours a été démarré au bouton ») ; un vélo passé seul (natation sans appui jusqu'à sa limite) passe à T2 à sa durée prévue, sinon un athlète qui n'appuie jamais verrait la course reculer de deux marges.
+- Conséquence assumée : un athlète qui appuie « Je pars à vélo » mais pas « Je pars courir » reçoit les rappels de course après la limite du vélo (+ 37,5 min en M). À relire par le PO.
+- `session_segment.startedAt` de T1 / T2 n'est plus posé (aucun appui) : l'export (085-f) ne l'a pas ; la fin d'un sport = début du sport suivant. À noter pour l'architecte.
+- Pas de message « Course démarrée · Annuler » après un appui (ticket de suite proposé par le PO, non fait).
+
+### Comment tester (2e passe)
+- `./gradlew :data:testDebugUnitTest --tests '*MultisportLiveSegmentsTest'`
+- `./gradlew :app:testDebugUnitTest --tests '*SegmentTimelineTest' --tests '*TriathlonRemindersTest' --tests '*TriathlonLiveControllerTest' --tests '*TriathlonLiveScreenTest' --tests '*MultisportElsewhereTest' --tests '*HomeTriathlonNoCarbsTest'`
+- Résultats de la suite complète : `docs/tests.md` § 147.5.
+
+### À vérifier sur le S25 (2e passe, remplace la liste ci-dessus)
+1. Triathlon M avec ravito et horaires : « Démarrer » depuis l'accueil et depuis Horaires ; « Natation · 0 min sur 32 min », « Puis T1 dans 32 min », « Rien à prendre pendant la natation. », bouton « Je pars à vélo » (≥ 48 dp, doigts mouillés).
+2. Écran éteint, aucune vibration pendant la natation, même au-delà de 36 min (natation plus longue que prévu) ; à l'écran, la natation continue après 32 min sans compte à rebours ; notification « Natation · 40 min ».
+3. « Je pars à vélo » en avance puis en retard (deux essais) : prochaine prise et fin prévue recalées ; premiers glucides ≥ 15 min après l'appui ; bouton devenu « Je pars courir ».
+4. Sans appui : natation jusqu'à 48 min, puis « T1 » seul, puis « Vélo » (notification rafraîchie sous 30 s écran allumé).
+5. Vélo plus long que prévu : rappels du vélo jusqu'au bout du plan, pas de passage à T2 avant l'appui ; « Je pars courir » : plus aucun rappel du vélo, la course recalée, aucun bouton.
+6. Pause pendant la natation dépassée, puis reprise et « Je pars à vélo » : heures décalées de la pause seulement.
+7. Arrêt : dans l'historique, prises du vélo et de la course sans réponse « Non confirmé » ; « Sauté » ne déplace ni n'alourdit la prise suivante.
+8. Triathlon S sans glucides : « Démarrer » à l'accueil, « Bois selon ta soif. » au vélo et en course, aucune notification de prise.
+9. « Annuler la séance », séance simple (vélo) et natation seule : inchangées.
 
 ## Revue + QA (11/12/2026)
 **Verdict : vert** (un défaut corrigé dans la passe, commit `cb8219f` ; restes mineurs ci-dessous, aucun bloquant).
