@@ -5170,3 +5170,44 @@ Restitution neutralisée dans `TriathlonController.enter` (`TriathlonUi(form = T
 
 ### 146.3 Résultats
 Suite complète JDK 21 verte : app 2 734 (201 ignorés), data 241 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+## 147. Triathlon : séance en cours à segments (085-e) — réalisation
+
+### 147.1 Tests
+- `data` — `MultisportLiveSegmentsTest` (4) : `setSegmentStartedAt`, décalage des départs confirmés (`shiftSegmentStarts`, départs nuls intacts), `cancelStart` efface les départs, `freezeSegmentSchedules` fige les réglages de chaque segment.
+- `app` — `SegmentTimelineTest` (15) : départs effectifs (prévu, confirmé, en avance, en retard), segment courant et suivant, fin de séance, prise rattachée à son segment, décalage des prises par l'écart réel/prévu, convention `startedAt` = départ + pauses + écoulé, séance simple ⇒ pas de chronologie.
+- `app` — `TriathlonRemindersTest` (5) : réglages de chaque segment tirés du moteur (vélo 15 min / gorgées, course 10 min / 15), jamais de `scheduleFor(session.sport)` ; rappels « Bois » par segment avec numérotation globale ; aucun rappel pendant la natation ni les transitions ; prises décalées avec leur segment.
+- `app` — `TriathlonLiveControllerTest` (8) : démarrage ⇒ natation confirmée et réglages figés ; annulation du démarrage ⇒ départs effacés, réglages restaurés ; « segment suivant » confirme le premier segment non confirmé et décale les alarmes restantes ; appui en pause ; la pause n'est pas un retard ; plus de segment ⇒ sans effet.
+- `app` — `TriathlonLiveScreenTest` (5, Compose) : bloc du segment (« Vélo · 0:23 sur 1:15 », « Puis … dans … »), libellés du bouton (« Je sors de l'eau », « Je pars en vélo »…), textes calmes natation/transition, pas de cumuls ni d'objectif, bouton ≥ 48 dp et libellé.
+- `app` — `MultisportElsewhereTest` et `TriathlonScheduleScreenTest` adaptés : triathlon lisible démarrable (accueil, horaires « Démarrer la séance »), illisible non démarrable.
+
+### 147.2 Contre-épreuves
+- Décalage des départs à la reprise neutralisé ⇒ `TriathlonLiveControllerTest` « pause - the pause is not lateness… » rouge ; annulée.
+- `triathlonSettings` avec `scheduleFor(leg.sport)` ⇒ `TriathlonRemindersTest` « settings of each segment come from the engine… » rouge ; annulée.
+
+### 147.3 Résultats
+Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Moteur et schémas Room inchangés.
+
+### 147.4 Revue + QA (11/12/2026)
+- `TriathlonLiveControllerTest` (+3, 11 au total) :
+  - « QA - a triathlon start failing after RUNNING is undone… » : échec du démarrage (service refusé, BUG-065) ⇒ séance `PLANNED`, segments identiques à avant (aucun départ, réglages d'origine), aucune alarme ; le démarrage suivant repart de la natation.
+  - « QA - process killed after a late T1… » : processus tué après un T1 confirmé 5 min en retard, alarmes perdues ; nouveau contrôleur + `reschedule()` ⇒ prises et rappels toujours décalés de 5 min, alarmes reprogrammées, le bouton propose le vélo (jamais T1 une seconde fois).
+  - « QA - stopped while paused… » : séance arrêtée en pause ⇒ le début confirmé de T1 garde son temps de séance (37 min). **Rouge avant correction** (27 min : la pause finale entrait dans `pausedTotalMs` sans décaler les débuts de segment) ; corrigé dans `LiveSessionController.finish`.
+- Non-régression séance simple et natation seule (084-g) : `SwimmingRemindersTest` (aucune alarme, aucun service), `LiveSessionControllerTest`, `ScheduleSwimmingTest` verts dans la suite complète.
+- Suite complète JDK 21 verte après correction : app 2 771 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+### 147.5 Décisions du porteur du 11/12/2026, défauts D2 / D3 (2e passe du développeur)
+- `app` — `SegmentTimelineTest` (19, réécrit) : constante `SPORT_OVERRUN_LIMIT` = 0,5 ; sans appui, natation jusqu'à 48 min puis tout passe seul (vélo passé seul : à sa durée prévue) ; bouton = prochain sport (vélo pendant natation/T1, course pendant vélo/T2, rien en course) ; « Je pars à vélo » en retard (43 min, après la limite à 50 min) et en avance (30 min) ; vélo démarré au bouton qui attend « Je pars courir » jusqu'à 112,5 min ; « Je pars courir » en avance retire les prises en attente du vélo tombées après l'appui (une prise décidée reste, jamais reportée) ; course sans marge ; fin annoncée sans la marge (`projectedEndMs`) ; heure posée sur une transition ignorée ; pauses avant l'appui, **pendant l'attente** (limite en temps de séance), appui en pause, après l'appui.
+- `app` — `TriathlonLiveControllerTest` (18) : horloge simulée et vrai `AlarmManager` ; aucun rappel du vélo pendant une natation dépassée (remarque de la QA) ; appui en retard / en avance ; vélo sans « Je pars courir » (rappels de la course après la limite), puis appui ; « Je pars courir » en avance (rappels du vélo après l'appui retirés, course inchangée en grammes) ; course plus longue que prévu (aucune alarme reprogrammée, plus de rappel) ; bouton après un passage seul au vélo = course ; pause pendant l'attente ; **« Sauté » ne reporte ni n'alourdit aucune prise** ; fin : « Non confirmé » seulement pour les prises prescrites du vélo et de la course (D3 : prise en natation et prise retirée restent « prévues ») ; tests QA adaptés.
+- `app` — `TriathlonRemindersTest` (6), `TriathlonLiveScreenTest` (7 : « Je pars à vélo » / « Je pars courir », textes du PO, « 23 min sur 1 h 15 », compte à rebours masqué au-delà de la durée prévue, « Bois selon ta soif. », notification « Vélo · 1 h 05 »), `MultisportElsewhereTest` (+1 : triathlon sans glucides démarré, aucun rappel), `HomeTriathlonNoCarbsTest` (nouveau, Compose : « Démarrer » + « Voir les conseils »).
+- `data` — `MultisportLiveSegmentsTest` (6, +2) : `resumeTriathlon` et `finishTriathlon` (D2, une transaction chacune ; prises données seulement, D3).
+- Contre-épreuves : `SPORT_OVERRUN_LIMIT` à 0 ⇒ 17 tests rouges (`SegmentTimelineTest`, `TriathlonLiveControllerTest`) ; filtre « segments avec rappels » retiré de la fin ⇒ test de fin D3 rouge ; annulées.
+- Suite complète JDK 21 verte : app 2 787 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts. Moteur et schéma Room inchangés.
+
+### 147.6 Revue + QA, 2e passe (11/12/2026)
+- `app` — `TriathlonLiveQaSecondPassTest` (nouveau, 3, Room en mémoire + vrai `AlarmManager`) :
+  - « QA2 - process killed during the swim margin… » : toujours dans l'eau à 40 min (prévu 32), processus tué, alarmes perdues ; nouveau contrôleur + `reschedule()` ⇒ toujours la natation, prises du vélo et de la course après la limite (+ 16 min), alarmes identiques, rien n'a sonné ; « Je pars à vélo » à 42 min ⇒ vélo + 6 min, course + 6 + 37,5 min, alarmes recalées.
+  - « QA2 - Je pars a velo without ever Je pars courir… » : vélo démarré à l'heure, aucun autre appui, `fireDue()` minute par minute jusqu'à la fin ⇒ les 5 prises sonnent, celles de la course seulement après 150,5 min (limite du vélo + T2) ; T2 affichée entre la limite et la course.
+  - « QA2 - triathlon without carbs starts… » : triathlon S sans glucides (`startsWithoutSchedule`), gorgées activées ⇒ démarré, service publié avec la chronologie, aucun rappel ni alarme, ni après « Je pars à vélo » / « Je pars courir » ; aucune notification de prise ; arrêt ⇒ `DONE`.
+- Sondage (test temporaire, retiré) : double appui à 300 ms sur « Je pars à vélo » ⇒ vélo puis course démarrés, rappels du vélo perdus — **BUG-215** (majeure).
+- Commentaires périmés corrigés (« Je pars en vélo », « premier segment non confirmé », « un triathlon ne démarre pas ») dans `LiveSessionScreen`, `LiveSessionViewModel`, `LiveSessionController`.

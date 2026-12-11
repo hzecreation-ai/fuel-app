@@ -422,7 +422,8 @@ abstract class SessionDao {
      *   (« séance non démarrée ») ; intervalle et rythme d'hydratation, figés au démarrage, sont conservés ;
      * - toutes ses prises redeviennent `PENDING` (notification, « Pris », « Sauté », « Manquée » effacés) ; le stock
      *   retiré par une prise « Pris » est rendu ([syncStock], ticket 049) ;
-     * - le plan (éléments) et les horaires des prises ne changent pas ; aucune entrée d'historique n'est créée.
+     * - le plan (éléments) et les horaires des prises ne changent pas ; aucune entrée d'historique n'est créée ;
+     * - triathlon (ticket 085-e) : l'heure de début de chaque segment est effacée (aucun segment confirmé).
      *
      * `false` si la séance n'existe pas ou n'est ni en cours ni en pause (rien n'est modifié).
      */
@@ -430,6 +431,7 @@ abstract class SessionDao {
     open suspend fun cancelStart(sessionId: Long): Boolean {
         val existing = getSession(sessionId) ?: return false
         if (existing.status != SessionStatus.RUNNING && existing.status != SessionStatus.PAUSED) return false
+        clearSegmentStarts(sessionId)
         updateSession(
             existing.copy(
                 status = SessionStatus.PLANNED,
@@ -504,6 +506,66 @@ abstract class SessionDao {
             }
         )
         return result
+    }
+
+    // --- Séance en cours d'un triathlon (ticket 085-e, ADR 014 § 4) ---
+
+    /** Pose l'heure de début (epoch ms, `null` : non confirmé) du segment [position] ; nombre de lignes modifiées. */
+    @Query("UPDATE session_segment SET startedAt = :startedAt WHERE sessionId = :sessionId AND position = :position")
+    abstract suspend fun setSegmentStartedAt(sessionId: Long, position: Int, startedAt: Long?): Int
+
+    /**
+     * Décale de [byMs] l'heure de début de chaque segment déjà confirmé (reprise après une pause : même convention que
+     * l'heure prévue des prises, `startedAt + pausedTotalMs + décalage`).
+     */
+    @Query(
+        "UPDATE session_segment SET startedAt = startedAt + :byMs WHERE sessionId = :sessionId AND startedAt IS NOT NULL"
+    )
+    abstract suspend fun shiftSegmentStarts(sessionId: Long, byMs: Long): Int
+
+    /**
+     * Reprise d'un triathlon après une pause (ticket 085-e, défaut D2 de la QA), en une transaction : la séance reprise
+     * ([session], `pausedTotalMs` augmenté de la pause) et les débuts de segment confirmés décalés de [pauseMs].
+     */
+    @Transaction
+    open suspend fun resumeTriathlon(session: SessionEntity, pauseMs: Long) {
+        updateSession(session)
+        if (pauseMs != 0L) shiftSegmentStarts(session.id, pauseMs)
+    }
+
+    /**
+     * Fin d'un triathlon (ticket 085-e, défauts D2 et D3 de la QA), en une transaction : débuts de segment confirmés
+     * décalés de la pause finale [finalPauseMs] (arrêt en pause), prises [missedIntakeIds] encore en attente ou
+     * notifiées passées `MISSED` (les autres prises restent telles quelles, BUG-208), puis la séance terminée
+     * ([session]).
+     */
+    @Transaction
+    open suspend fun finishTriathlon(session: SessionEntity, finalPauseMs: Long, missedIntakeIds: List<Long>) {
+        if (finalPauseMs != 0L) shiftSegmentStarts(session.id, finalPauseMs)
+        if (missedIntakeIds.isNotEmpty()) markIntakesMissed(session.id, missedIntakeIds)
+        updateSession(session)
+    }
+
+    /** Comme [markMissed], limité aux prises [intakeIds] de la séance. */
+    @Query(
+        "UPDATE scheduled_intake SET status = 'MISSED' WHERE sessionId = :sessionId AND id IN (:intakeIds) " +
+            "AND status IN ('PENDING', 'FIRED')"
+    )
+    abstract suspend fun markIntakesMissed(sessionId: Long, intakeIds: List<Long>): Int
+
+    /** Efface l'heure de début de tous les segments de la séance (aucun segment confirmé). */
+    @Query("UPDATE session_segment SET startedAt = NULL WHERE sessionId = :sessionId")
+    abstract suspend fun clearSegmentStarts(sessionId: Long): Int
+
+    /**
+     * Réglages des rappels figés au démarrage d'un triathlon (ticket 085-e, comme I1 du ticket 015 pour une séance
+     * simple) : intervalle et rythme effectifs de chaque segment ([schedules] : position → réglages), en une transaction.
+     */
+    @Transaction
+    open suspend fun freezeSegmentSchedules(sessionId: Long, schedules: Map<Int, SegmentSchedule>) {
+        schedules.forEach { (position, settings) ->
+            updateSegmentSchedule(sessionId, position, settings.intakeIntervalMin, settings.hydrationRhythmMin)
+        }
     }
 
     @Query(

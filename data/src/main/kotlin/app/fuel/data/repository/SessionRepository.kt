@@ -140,6 +140,40 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>> = dao.observeSegments(sessionId)
 
     /**
+     * Séance en cours d'un triathlon (ticket 085-e) : heure de début du segment [position] (epoch ms ; `null` : non
+     * confirmé). `false` si le segment n'existe pas.
+     */
+    suspend fun setSegmentStartedAt(sessionId: Long, position: Int, startedAt: Long?): Boolean =
+        dao.setSegmentStartedAt(sessionId, position, startedAt) > 0
+
+    /** Décale de [byMs] l'heure de début des segments confirmés (reprise après une pause, ticket 085-e). */
+    suspend fun shiftSegmentStarts(sessionId: Long, byMs: Long) {
+        dao.shiftSegmentStarts(sessionId, byMs)
+    }
+
+    /**
+     * Reprise d'un triathlon (ticket 085-e) : séance reprise et débuts de segment confirmés décalés de [pauseMs], en une
+     * transaction.
+     */
+    suspend fun resumeTriathlon(session: SessionEntity, pauseMs: Long) = dao.resumeTriathlon(session, pauseMs)
+
+    /**
+     * Fin d'un triathlon (ticket 085-e), en une transaction : débuts confirmés décalés de la pause finale, prises
+     * [missedIntakeIds] « Non confirmé » (si encore en attente ou notifiées), séance terminée ([session]).
+     */
+    suspend fun finishTriathlon(session: SessionEntity, finalPauseMs: Long, missedIntakeIds: List<Long>) =
+        dao.finishTriathlon(session, finalPauseMs, missedIntakeIds)
+
+    /** Efface l'heure de début de tous les segments (démarrage défait, ticket 085-e). */
+    suspend fun clearSegmentStarts(sessionId: Long) {
+        dao.clearSegmentStarts(sessionId)
+    }
+
+    /** Intervalle et rythme figés de chaque segment au démarrage d'un triathlon (ticket 085-e), en une transaction. */
+    suspend fun freezeSegmentSchedules(sessionId: Long, schedules: Map<Int, SegmentSchedule>) =
+        dao.freezeSegmentSchedules(sessionId, schedules)
+
+    /**
      * Remplace la partie à venir du plan (prises `PENDING` et éléments non référencés), avant ou pendant la
      * séance (RAV-4 CA3) ; les prises déjà notifiées, prises, sautées ou ajoutées à la main sont conservées.
      */

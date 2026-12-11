@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
@@ -25,9 +26,20 @@ import kotlinx.coroutines.launch
 
 private const val STOP_TIMEOUT_MS = 5_000L
 
-/** Fiche calculée d'une séance, avec la piste hydratation de son plan (rythme de la séance, sinon du profil). */
+/**
+ * Fiche calculée d'une séance, avec la piste hydratation de son plan (rythme de la séance, sinon du profil). Triathlon
+ * (BUG-216) : piste de chaque segment, comme les rappels de la séance en cours (`LiveReminders.triathlonHydrationOf`),
+ * jamais celle du sport de la séance.
+ */
 internal fun recordOf(details: SessionDetails, profile: UserProfile): SessionRecord =
-    HistoryModel.recordOf(details, LiveReminders.hydrationOf(details, profile))
+    if (details.session.format == SessionFormat.MULTISPORT) {
+        HistoryModel.triathlonRecordOf(
+            details,
+            LiveReminders.triathlonHydrationOf(details, details.segments, profile)
+        )
+    } else {
+        HistoryModel.recordOf(details, LiveReminders.hydrationOf(details, profile))
+    }
 
 /**
  * Fiche d'une séance (écran de la fiche seulement, pas la liste) : [recordOf] et « rien pendant » d'après le calcul

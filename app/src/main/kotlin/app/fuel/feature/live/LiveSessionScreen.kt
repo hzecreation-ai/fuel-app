@@ -83,7 +83,7 @@ import app.fuel.ui.components.NutrientBadgeSize
 import app.fuel.ui.components.NutrientBadgeVariant
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
-import app.fuel.ui.labelRes
+import app.fuel.ui.displayName
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes
@@ -119,7 +119,9 @@ data class LiveScreenActions(
     /** « Annuler la séance » confirmé dans la boîte de la croix (BUG-155). */
     val onCancel: () -> Unit = {},
     /** Ticket 084-g : « Carte accompagnateur » du menu « ⋮ » d'une séance sans rappel. */
-    val onCompanionCard: () -> Unit = {}
+    val onCompanionCard: () -> Unit = {},
+    /** Ticket 085-e : bouton d'un triathlon qui démarre le sport suivant (« Je pars à vélo », « Je pars courir »). */
+    val onNextSegment: () -> Unit = {}
 )
 
 /** Durée de l'appui long sur « Terminer » (principes.md, décision du porteur). */
@@ -144,6 +146,8 @@ private val PROGRESS_BAR_HEIGHT = FuelDimens.gridUnit * 2
 private val ROW_BUTTON_PADDING = PaddingValues(horizontal = FuelDimens.gridUnit * 3, vertical = FuelDimens.targetGap)
 
 private val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+private const val MS_PER_MINUTE = 60_000L
 
 /**
  * Séance en cours, sans état (design 015, refonte J du ticket 067, `024-j-specs.md` §3.9) : toujours sur fond noir
@@ -258,7 +262,9 @@ private fun ActiveContent(
             onKeep = { confirmCancel = false }
         )
     }
-    Chrono(session, ui.paused, nowMs, palette)
+    Chrono(session, ui.paused, nowMs, palette, ui.plannedDurationMs(nowMs))
+    // Ticket 085-e : segment en cours d'un triathlon et bouton qui démarre le suivant.
+    ui.timeline?.let { TriathlonSegmentBlock(it, session, nowMs, ui.intakes, actions.onNextSegment, palette) }
     WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), ui.paused)
     val current = ui.current
     val cardState = ui.cardState(nowMs)
@@ -272,7 +278,9 @@ private fun ActiveContent(
         )
     }
     DecisionButtons(current, cardState == IntakeCardState.DUE, actions, palette)
-    ProgressSection(ui, session, nowMs, palette)
+    // Ticket 085-e : pas de cumuls « réalisé / cible » d'un triathlon (débits par segment, rien pendant la natation) :
+    // l'appli prescrit la prochaine prise, elle ne mesure pas un retard sur une moyenne de toute la séance.
+    if (!ui.triathlon) ProgressSection(ui, session, nowMs, palette)
     BottomBar(ui.paused, actions, palette)
 }
 
@@ -291,7 +299,7 @@ private fun ReadyContent(
     palette: FuelPalette
 ) {
     StatusRow(session, paused = false, nowMs = nowMs, palette = palette, ready = true)
-    Chrono(session, paused = false, nowMs = nowMs, palette = palette)
+    Chrono(session, paused = false, nowMs = nowMs, palette = palette, durationMs = ui.plannedDurationMs(nowMs))
     WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), paused = false)
     NextIntakeCard(ui, session, ui.current, ui.cardState(nowMs), nowMs)
     Text(
@@ -299,7 +307,8 @@ private fun ReadyContent(
         style = MaterialTheme.typography.bodyLarge,
         color = palette.onSurfaceVariant
     )
-    TargetSection(ui, session, nowMs, palette)
+    // Ticket 085-e : un triathlon n'a pas un débit unique (cibles par segment, voir son résultat).
+    if (!ui.triathlon) TargetSection(ui, session, nowMs, palette)
     val haptic = LocalHapticFeedback.current
     val startFor = stringResource(R.string.live_start_for, sessionName(session))
     AdaptiveRow(weights = listOf(2f, 1f), centered = true) {
@@ -447,12 +456,18 @@ internal fun StatusRow(
     }
 }
 
+/** Nom de la séance : son nom, sinon son sport, ou « Triathlon M » pour un triathlon (jamais « Vélo », ticket 085-e). */
 @Composable
-internal fun sessionName(session: SessionEntity): String =
-    session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
+internal fun sessionName(session: SessionEntity): String = session.displayName()
 
 @Composable
-internal fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette: FuelPalette) {
+internal fun Chrono(
+    session: SessionEntity,
+    paused: Boolean,
+    nowMs: Long,
+    palette: FuelPalette,
+    durationMs: Long = session.durationMin * MS_PER_MINUTE
+) {
     val resources = LocalResources.current
     val elapsed = LiveSessionModel.elapsedMs(session, nowMs)
     val styles = FuelTheme.textStyles
@@ -464,7 +479,9 @@ internal fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palett
             minSize = styles.displayChronoMinSize,
             color = if (paused) palette.onSurface.copy(alpha = PAUSED_CHRONO_ALPHA) else palette.onSurface
         )
-        val end = Instant.ofEpochMilli(LiveSessionModel.plannedEndMs(session, nowMs)).atZone(ZoneId.systemDefault())
+        // Ticket 085-e : fin d'un triathlon recalée sur les segments confirmés (écart réel / prévu).
+        val end = Instant.ofEpochMilli(LiveSessionModel.plannedEndMs(session, nowMs, durationMs))
+            .atZone(ZoneId.systemDefault())
         Text(
             stringResource(
                 R.string.live_subline,

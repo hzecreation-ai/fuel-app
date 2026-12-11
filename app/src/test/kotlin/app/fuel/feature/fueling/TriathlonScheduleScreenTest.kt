@@ -56,8 +56,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Ticket 085-d3 (maquette 085 § 4) : écran Horaires d'un triathlon, Compose sur Robolectric : titres exacts des cinq
- * sections, bornes, contenant de chaque segment, ni « Démarrer » ni « Carte accompagnateur », refus d'une heure hors du
- * segment (message sous le champ), vue Liste au-delà de 130 %.
+ * sections, bornes, contenant de chaque segment, jamais « Carte accompagnateur », « Démarrer » une fois enregistrés
+ * (ticket 085-e), refus d'une heure hors du segment (message sous le champ), vue Liste au-delà de 130 %.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -184,7 +184,7 @@ class TriathlonScheduleScreenTest {
     }
 
     @Test
-    fun `neither Start nor companion card, the title counts all intakes`() {
+    fun `no companion card, Start once saved (085-e), the title counts all intakes`() {
         val vm = show()
         composeRule.onAllNodesWithText(text(R.string.schedule_start)).assertCountEquals(0)
         composeRule.onAllNodesWithText(text(R.string.schedule_companion_card)).assertCountEquals(0)
@@ -192,10 +192,13 @@ class TriathlonScheduleScreenTest {
         val count = vm.state.value.triathlon!!.sumOf { it.schedule?.intakes?.size ?: 0 }
         // Titre en phrase : « N prises sur … », N = somme des prises des sections.
         composeRule.onNodeWithText("$count prises sur", substring = true).assertExists()
-        // Après l'enregistrement : toujours pas de « Démarrer » (085-e).
+        // Ticket 085-e : après l'enregistrement, « Démarrer la séance » comme une séance simple.
         composeRule.runOnIdle { vm.save() }
         composeRule.waitFor { !vm.state.value.saving && vm.state.value.hasSaved }
-        composeRule.onAllNodesWithText(text(R.string.schedule_start)).assertCountEquals(0)
+        composeRule.waitFor { vm.state.value.readyToStart }
+        composeRule.onNodeWithText(text(R.string.schedule_start)).assertExists()
+        composeRule.onAllNodesWithText(text(R.string.schedule_save)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.schedule_companion_card)).assertCountEquals(0)
     }
 
     @Test

@@ -16,8 +16,10 @@ import app.fuel.engine.Sport
  * [kind] et [sport] sont stockés par leur nom. Durée, distance, dénivelé et intensité suivent les conventions de
  * [SessionEntity] (`IF`, `POWER_VI`, `RPE` ou `LEVEL`). Invariant (architecte, 09/12/2026, ADR 014 § 1), vérifié par
  * [isConsistent] à l'écriture : une transition n'a **ni** sport **ni** intensité (`null` = sans objet) ; un segment
- * sportif a un [sport] et un [intensityMode]. [startedAt] = heure réelle
- * du début du segment (epoch ms), posée par le bouton de la séance en cours ; `null` tant qu'il n'est pas confirmé.
+ * sportif a un [sport] et un [intensityMode]. [startedAt] = début du segment (epoch ms), posé par le bouton de la séance
+ * en cours ; `null` tant qu'il n'est pas confirmé. Convention des heures prévues des prises (ticket 085-e) :
+ * `session.startedAt + pausedTotalMs + temps de séance du début` ; c'est l'heure réelle tant qu'aucune pause ne suit,
+ * sinon elle est décalée des pauses suivantes (à la reprise et à l'arrêt en pause).
  *
  * [intakeIntervalMin] / [hydrationRhythmMin] (base v11, ticket 085-d3) : intervalle des prises et rythme de la piste
  * « boire en continu » choisis pour ce segment dans l'écran Horaires (`null` = défaut du sport ou du profil) ; jamais

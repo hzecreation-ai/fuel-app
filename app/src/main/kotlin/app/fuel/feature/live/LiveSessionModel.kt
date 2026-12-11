@@ -9,6 +9,7 @@ import app.fuel.data.model.UserProfile
 import app.fuel.domain.CompanionStop
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.reminders.ReminderPlan
+import app.fuel.reminders.SegmentTimeline
 import kotlin.math.roundToLong
 
 /**
@@ -20,6 +21,8 @@ import kotlin.math.roundToLong
  * ni cible ni barre ni jugement, même si une prise réelle en apporte (l'appli prescrit, elle ne contrôle pas).
  */
 enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST, NOT_YET, NOT_PLANNED }
+
+private const val UI_MS_PER_MINUTE = 60_000L
 
 /**
  * État de la carte du haut (ticket 037) : [DUE] dès qu'une prise est notifiée (ou son heure atteinte) et tant que
@@ -59,8 +62,26 @@ data class LiveSessionUi(
     val degraded: Boolean = false,
     val intervalMin: Int = UserProfile.DEFAULT_REMINDER_INTERVAL_MIN,
     /** Arrêts du plan d'une séance sans rappel (ticket 084-g), lus avec la séance ; vide sinon. */
-    val stops: List<CompanionStop> = emptyList()
+    val stops: List<CompanionStop> = emptyList(),
+    /**
+     * Axe des segments d'un triathlon (ticket 085-e) ; `null` pour une séance simple. [intakes] sont alors à leur heure
+     * effective (écart réel / prévu du début de leur segment).
+     */
+    val timeline: SegmentTimeline? = null
 ) {
+    /** Triathlon en cours ou prêt (ticket 085-e). */
+    val triathlon: Boolean get() = timeline != null
+
+    /**
+     * Durée prévue de la séance (ms) à l'instant [nowMs] : fin des segments d'un triathlon recalée sur les appuis, sans la
+     * marge d'un sport en cours qui n'a pas dépassé sa durée prévue (`SegmentTimeline.projectedEndMs`) ; sinon la durée
+     * de la séance.
+     */
+    fun plannedDurationMs(nowMs: Long): Long {
+        val timeline = timeline ?: return (session?.durationMin ?: 0) * UI_MS_PER_MINUTE
+        return timeline.projectedEndMs(session?.let { LiveSessionModel.elapsedMs(it, nowMs) } ?: 0)
+    }
+
     val paused: Boolean get() = session?.status == SessionStatus.PAUSED
 
     val active: Boolean get() = session?.status == SessionStatus.RUNNING || paused
@@ -161,9 +182,15 @@ object LiveSessionModel {
     fun isDue(session: SessionEntity, intake: ScheduledIntakeEntity, nowMs: Long): Boolean =
         intake.status == IntakeStatus.FIRED || countdownMs(session, intake, nowMs) <= 0
 
-    /** Heure murale de fin prévue (pause en cours comprise). */
-    fun plannedEndMs(session: SessionEntity, nowMs: Long): Long =
-        nowMs + (session.durationMin * MS_PER_MINUTE).toLong() - elapsedMs(session, nowMs)
+    /**
+     * Heure murale de fin prévue (pause en cours comprise) ; [durationMs] : durée prévue (triathlon : fin effective de
+     * ses segments, ticket 085-e).
+     */
+    fun plannedEndMs(
+        session: SessionEntity,
+        nowMs: Long,
+        durationMs: Long = (session.durationMin * MS_PER_MINUTE).toLong()
+    ): Long = nowMs + durationMs - elapsedMs(session, nowMs)
 
     /**
      * Remplissage de la barre d'un cumul (BUG-156, CA3) : réalisé ÷ cible, borné à [0, 1], calculé sur les valeurs

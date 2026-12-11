@@ -116,7 +116,8 @@ private fun MultisportLeg.afterRes(): Int? = when (this) {
  * Horaires d'un triathlon (ticket 085-d3, maquette 085 § 4) : titre « N prises sur 2 h 45 », frise à 5 bandes (vue Liste
  * au-delà de 130 % de police), puis une section par segment dans l'ordre, chacune avec sa règle et ses heures ; vélo et
  * course : bornes, compteur d'intervalle avec « Recalculer », prises, « Ajouter une prise », boisson avec le contenant du
- * sport. « Enregistrer les horaires » ; ni « Démarrer » (jusqu'au 085-e) ni « Carte accompagnateur ».
+ * sport. « Enregistrer les horaires », puis, une fois enregistrés, « Démarrer la séance » (ticket 085-e, comme une séance
+ * simple) ; jamais « Carte accompagnateur ».
  */
 @Composable
 internal fun TriathlonScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
@@ -159,8 +160,22 @@ internal fun TriathlonScheduleContent(state: ScheduleUiState, actions: ScheduleA
     }
     val legs = state.triathlon.orEmpty()
     val editing = rememberTriathlonEditing()
-    val floatingAction: (@Composable () -> Unit)? =
-        if (state.editable && legs.any { it.schedule != null || it.hydration?.planned == true }) {
+    val floatingAction: (@Composable () -> Unit)? = when {
+        // Ticket 085-e : horaires enregistrés, rien à enregistrer : « Démarrer la séance », comme une séance simple.
+        state.readyToStart -> {
+            {
+                FuelButton(
+                    text = stringResource(R.string.schedule_start),
+                    onClick = { actions.onStart?.invoke() },
+                    enabled = actions.onStart != null,
+                    size = FuelButtonSize.Giant,
+                    icon = R.drawable.ic_play,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        state.editable && legs.any { it.schedule != null || it.hydration?.planned == true } -> {
             {
                 FuelButton(
                     text = stringResource(R.string.schedule_save),
@@ -171,9 +186,10 @@ internal fun TriathlonScheduleContent(state: ScheduleUiState, actions: ScheduleA
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        } else {
-            null
         }
+
+        else -> null
+    }
     SubScreen(
         titleRes = R.string.schedule_title,
         onBack = { requestLeave(false) },

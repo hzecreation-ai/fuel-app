@@ -89,10 +89,13 @@ internal data class HeroActions(
 )
 
 /** Étape de préparation d'une séance prévue, qui choisit la paire d'actions (logique du ticket 047 inchangée). */
-internal enum class HeroStep { COMPOSE, SCHEDULE, READY, NOTHING_DURING, CONSULT }
+internal enum class HeroStep { COMPOSE, SCHEDULE, READY, NOTHING_DURING, CONSULT, FOLLOW }
 
 /** Étape suivante d'une séance prévue : ravito, puis horaires, puis prête. Pur, testé en JVM. */
 internal fun PlannedSession.heroStep(): HeroStep = when {
+    // Ticket 085-e (décision du porteur du 11/12/2026) : triathlon sans glucides, « Démarrer » + « Voir les conseils ».
+    SessionCapabilities.startsWithoutSchedule(session) -> HeroStep.FOLLOW
+
     // Ticket 084-g (CA1, CA9) : séance sans prise pendant, ni ravito ni horaires : « Voir les conseils ».
     nothingDuring -> HeroStep.NOTHING_DURING
 
@@ -103,8 +106,8 @@ internal fun PlannedSession.heroStep(): HeroStep = when {
 
     PlannedSessionSteps.schedule(this) == StepState.PENDING -> HeroStep.SCHEDULE
 
-    // Ticket 085-d3 : un triathlon prêt ne se démarre pas avant le 085-e (`SessionCapabilities.canStart`) : ses horaires
-    // restent l'action principale, jamais un « Démarrer » inactif.
+    // Ticket 085-d3 / 085-e : une séance qui ne se démarre pas (`SessionCapabilities.canStart` faux : triathlon illisible)
+    // garde ses horaires comme action principale, jamais un « Démarrer » inactif.
     !SessionCapabilities.canStart(session) -> HeroStep.SCHEDULE
 
     else -> HeroStep.READY
@@ -249,6 +252,23 @@ private fun StepActions(item: PlannedSession, summary: String, actions: HeroActi
                 secondaryText = seePlan,
                 onSecondary = { actions.onCompose(id) },
                 secondaryDescription = stringResource(R.string.home_hero_action_for, seePlan, summary),
+                placement = ActionPairPlacement.HeroBase
+            )
+        }
+
+        // Ticket 085-e : triathlon sans glucides ; ni ravito ni horaires, on suit ses segments.
+        HeroStep.FOLLOW -> {
+            val onStart = actions.onStart
+            val advice = stringResource(R.string.home_hero_see_advice)
+            ActionPair(
+                primaryText = stringResource(R.string.home_hero_start),
+                onPrimary = { onStart?.invoke(id) },
+                primaryIcon = R.drawable.ic_play,
+                primaryEnabled = onStart != null,
+                primaryDescription = stringResource(R.string.home_start_for, summary),
+                secondaryText = advice,
+                onSecondary = { actions.onAdvice(id) },
+                secondaryDescription = stringResource(R.string.home_hero_action_for, advice, summary),
                 placement = ActionPairPlacement.HeroBase
             )
         }

@@ -174,12 +174,25 @@ fun List<SessionSegmentEntity>.distancesByLeg(): Map<MultisportLeg, Double?> =
 
 /**
  * Ce qu'une séance enregistrée permet (revue de l'architecte du 085-d § 7) : **un seul** prédicat par action, lu par
- * l'accueil, l'écran Horaires, la liste et la séance en cours. Un triathlon (`MULTISPORT`) se prépare et se consulte
- * seulement ; le 085-e n'aura qu'à changer [canStart] ([canSchedule] : ticket 085-d3).
+ * l'accueil, l'écran Horaires, la liste et la séance en cours ([canSchedule] : ticket 085-d3 ; [canStart] : 085-e).
  */
 object SessionCapabilities {
-    /** « Démarrer » (accueil, Horaires, liste) et entrée de la séance en cours : séance simple seulement (jusqu'au 085-e). */
-    fun canStart(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
+    /**
+     * « Démarrer » (accueil, Horaires, liste) et entrée de la séance en cours : séance simple ; triathlon (ticket 085-e)
+     * dont la saisie se relit (ses rappels se calculent par segment depuis `inputsJson` + `paramsJson`).
+     */
+    fun canStart(session: SessionEntity): Boolean = when (session.format) {
+        SessionFormat.SINGLE -> true
+        SessionFormat.MULTISPORT -> session.storedMultisportRequestOrNull() != null
+    }
+
+    /**
+     * Triathlon qui se démarre **sans ravito ni horaires** (décision du porteur du 11/12/2026) : sans glucides à prendre
+     * (pas de ravito à composer, donc pas d'horaires), mais lisible ([canStart]) ; la séance en cours suit quand même ses
+     * segments et rappelle de boire selon sa soif.
+     */
+    fun startsWithoutSchedule(session: SessionEntity): Boolean =
+        session.format == SessionFormat.MULTISPORT && canStart(session) && !canComposeFueling(session)
 
     /** « Carte accompagnateur » : jamais pour un triathlon (maquette 085 § 2.7). */
     fun canShowCompanionCard(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE

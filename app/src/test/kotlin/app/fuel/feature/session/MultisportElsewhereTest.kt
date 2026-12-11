@@ -66,8 +66,9 @@ import org.robolectric.RuntimeEnvironment
 /**
  * Ticket 085-d1 (architecte § 7, risque 2) : un triathlon enregistré (`MULTISPORT`) ouvert par les écrans qui lisent une
  * séance comme simple (ravito, horaires, séance en cours, carte accompagnateur, replanification) est refusé proprement
- * (« introuvable »), jamais affiché comme un vélo ; il ne démarre pas. Ticket 085-d2 : le ravito s'ouvre par segment ;
- * l'accueil propose « Composer le ravito », puis « Voir les conseils ».
+ * (« introuvable »), jamais affiché comme un vélo. Ticket 085-d2 : le ravito s'ouvre par segment ; l'accueil propose
+ * « Composer le ravito », puis « Voir les conseils ». Ticket 085-e : un triathlon lisible démarre (séance en cours à
+ * segments) ; illisible, il reste refusé.
  */
 @RunWith(RobolectricTestRunner::class)
 class MultisportElsewhereTest {
@@ -113,7 +114,9 @@ class MultisportElsewhereTest {
     @Test
     fun `capabilities - a triathlon is consulted, its ravito composed (085-d2) and its schedule set (085-d3)`() {
         val session = triathlon()
-        assertFalse(SessionCapabilities.canStart(session))
+        // Ticket 085-e : un triathlon lisible se démarre ; illisible, non.
+        assertTrue(SessionCapabilities.canStart(session))
+        assertFalse(SessionCapabilities.canStart(session.copy(inputsJson = "{oops")))
         // Ticket 085-d2 : ravito par segment ; illisible, le triathlon se lit seulement.
         assertTrue(SessionCapabilities.canComposeFueling(session))
         assertFalse(SessionCapabilities.canComposeFueling(session.copy(inputsJson = "{oops")))
@@ -175,23 +178,36 @@ class MultisportElsewhereTest {
         awaitCondition { unreadable.state.value.notFound }
     }
 
-    @Test
-    fun `live screen refuses a triathlon`() {
-        val vm = viewModels.track(
-            LiveSessionViewModel(
-                triathlonId,
-                sessions,
-                inMemoryProfileRepository(),
-                NoActions,
-                CoroutineExceptionHandler {
-                        _,
-                        _
-                    ->
-                }
-            )
+    private fun liveViewModel() = viewModels.track(
+        LiveSessionViewModel(
+            triathlonId,
+            sessions,
+            inMemoryProfileRepository(),
+            NoActions,
+            CoroutineExceptionHandler {
+                    _,
+                    _
+                ->
+            }
         )
+    )
+
+    @Test
+    fun `live screen opens a triathlon with its segments (085-e), refuses an unreadable one`() {
+        val vm = liveViewModel()
         viewModels.launchInBackground { vm.state.collect {} }
-        awaitCondition { vm.state.value.notFound }
+        awaitCondition { !vm.state.value.loading }
+        assertFalse(vm.state.value.notFound)
+        assertTrue(vm.state.value.triathlon)
+        assertEquals(5, vm.state.value.timeline!!.segments.size)
+        // Jamais lu comme un vélo : ni piste « boire en continu » de séance, ni séance sans rappel.
+        assertNull(vm.state.value.hydration)
+        assertFalse(vm.state.value.silent)
+
+        runBlocking { sessions.update(triathlon().copy(inputsJson = "{oops")) }
+        val unreadable = liveViewModel()
+        viewModels.launchInBackground { unreadable.state.collect {} }
+        awaitCondition { unreadable.state.value.notFound }
     }
 
     @Test
@@ -210,23 +226,32 @@ class MultisportElsewhereTest {
         assertEquals(ReplanResult.NotFound, result)
     }
 
+    private fun controller() = LiveSessionController(
+        context,
+        sessions,
+        inMemoryProfileRepository(),
+        clock = { now.toEpochMilli() },
+        elapsedClock = { 5_000_000L },
+        device = MemoryDevice(),
+        effects = NoEffects()
+    )
+
     @Test
-    fun `the live session controller never starts a triathlon`() {
-        val controller = LiveSessionController(
-            context,
-            sessions,
-            inMemoryProfileRepository(),
-            clock = { now.toEpochMilli() },
-            elapsedClock = { 5_000_000L },
-            device = MemoryDevice(),
-            effects = NoEffects()
-        )
-        assertEquals(StartResult.NotStartable, runBlocking { controller.start(triathlonId) })
+    fun `the live session controller starts a readable triathlon only (085-e)`() {
+        runBlocking { sessions.update(triathlon().copy(inputsJson = "{oops")) }
+        assertEquals(StartResult.NotStartable, runBlocking { controller().start(triathlonId) })
         assertNull(runBlocking { sessions.get(triathlonId)!! }.startedAt)
     }
 
     @Test
-    fun `home - compose the ravito first, then the schedule (085-d3), never start`() {
+    fun `the live session controller starts a triathlon and confirms its swim (085-e)`() {
+        assertEquals(StartResult.Started, runBlocking { controller().start(triathlonId) })
+        assertEquals(now.toEpochMilli(), runBlocking { sessions.get(triathlonId)!! }.startedAt)
+        assertEquals(now.toEpochMilli(), runBlocking { sessions.segments(triathlonId) }.first().startedAt)
+    }
+
+    @Test
+    fun `home - compose the ravito first, then the schedule (085-d3), then start (085-e)`() {
         // Ticket 085-d2 : sans plan, « Composer le ravito » (étape COMPOSE, pastille « À composer »).
         val toCompose = PlannedSession(triathlon(), hasPlan = false)
         assertFalse(toCompose.consultOnly)
@@ -240,18 +265,38 @@ class MultisportElsewhereTest {
         assertEquals(HeroStep.SCHEDULE, toSchedule.heroStep())
         assertTrue(PlannedSessionSteps.scheduleEnabled(toSchedule))
 
-        // Horaires enregistrés : jamais « Démarrer » avant le 085-e, les horaires restent l'action principale.
+        // Ticket 085-e : horaires enregistrés, « Démarrer » comme une séance simple.
         val item = PlannedSession(triathlon(), hasPlan = true, hasSchedule = true, intakeCount = 3)
         assertFalse(item.consultOnly)
-        assertEquals(HeroStep.SCHEDULE, item.heroStep())
-        assertFalse(PlannedSessionStart.canStart(item, LocalDate.of(2026, 11, 25), zone))
+        assertEquals(HeroStep.READY, item.heroStep())
+        assertTrue(PlannedSessionStart.canStart(item, LocalDate.of(2026, 11, 25), zone))
         assertTrue(PlannedSessionSteps.scheduleEnabled(item))
+        // Saisie illisible : pas de « Démarrer », les horaires restent l'action principale.
+        val unreadable = item.copy(session = triathlon().copy(inputsJson = "{oops"))
+        assertFalse(PlannedSessionStart.canStart(unreadable, LocalDate.of(2026, 11, 25), zone))
 
-        // Sans glucides à prendre : toujours consulté seulement.
-        val nothing = PlannedSession(triathlon().copy(targetCarbsTotalG = 0.0), hasPlan = true)
+        // Sans glucides à prendre : ni ravito ni horaires, mais « Démarrer » (décision du porteur du 11/12/2026), sans
+        // plan ni horaires ; illisible, toujours consulté seulement.
+        val nothing = PlannedSession(triathlon().copy(targetCarbsTotalG = 0.0), hasPlan = false)
         assertTrue(nothing.consultOnly)
-        assertEquals(HeroStep.CONSULT, nothing.heroStep())
+        assertEquals(HeroStep.FOLLOW, nothing.heroStep())
         assertFalse(PlannedSessionSteps.scheduleEnabled(nothing))
+        assertTrue(PlannedSessionStart.canStart(nothing, LocalDate.of(2026, 11, 25), zone))
+        assertTrue(SessionCapabilities.canStart(nothing.session))
+        assertFalse(PlannedSessionStart.canStart(nothing, LocalDate.of(2026, 11, 28), zone))
+        val nothingUnreadable = nothing.copy(session = nothing.session.copy(inputsJson = "{oops"))
+        assertEquals(HeroStep.CONSULT, nothingUnreadable.heroStep())
+        assertFalse(PlannedSessionStart.canStart(nothingUnreadable, LocalDate.of(2026, 11, 25), zone))
+    }
+
+    @Test
+    fun `a triathlon without carbs starts and follows its segments, with no reminder (085-e)`() {
+        runBlocking { sessions.update(triathlon().copy(targetCarbsTotalG = 0.0)) }
+        val controller = controller()
+        assertEquals(StartResult.Started, runBlocking { controller.start(triathlonId) })
+        val live = controller.live.value!!
+        assertTrue(live.reminders.isEmpty())
+        assertEquals(5, live.timeline!!.segments.size)
     }
 
     private object NoActions : LiveSessionActions {
