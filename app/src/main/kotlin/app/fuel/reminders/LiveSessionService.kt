@@ -40,11 +40,19 @@ class LiveSessionService : Service() {
      * Ticket 085-e : la notification d'un triathlon affiche le segment en cours et le temps passé dedans ; le passage
      * automatique d'un segment au suivant n'est pas un événement des rappels : elle est rafraîchie à intervalle régulier
      * tant que la séance en cours est un triathlon (sans wakelock : rattrapée au réveil de l'écran).
+     *
+     * BUG-223 : après une relance par le système (`START_STICKY`, nouveau processus), l'état n'est pas encore relu au
+     * premier passage : le rafraîchissement attend alors, sans rien publier, que la séance soit chargée. Il s'arrête
+     * pour une séance simple, ou quand le service a été arrêté (aucune séance en cours).
      */
     private val segmentTick = object : Runnable {
         override fun run() {
             val snapshot = controller.live.value
-            if (snapshot?.timeline == null) return
+            if (snapshot == null) {
+                if (running) handler.postDelayed(this, SEGMENT_REFRESH_MS)
+                return
+            }
+            if (snapshot.timeline == null) return
             ReminderNotifications.updateLive(
                 this@LiveSessionService,
                 snapshot,
@@ -71,8 +79,10 @@ class LiveSessionService : Service() {
         }
         handler.removeCallbacks(tick)
         if (!controller.scheduler.canScheduleExact()) handler.postDelayed(tick, TIMER_PERIOD_MS)
+        // Ticket 085-e, BUG-223 : jamais programmé deux fois (retiré avant d'être reposté) ; programmé aussi quand
+        // l'état n'est pas encore relu (relance par le système) : segmentTick tranche une fois la séance chargée.
         handler.removeCallbacks(segmentTick)
-        if (snapshot?.timeline != null) handler.postDelayed(segmentTick, SEGMENT_REFRESH_MS)
+        if (snapshot == null || snapshot.timeline != null) handler.postDelayed(segmentTick, SEGMENT_REFRESH_MS)
         return START_STICKY
     }
 

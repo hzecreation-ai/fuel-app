@@ -5285,3 +5285,16 @@ Règle BUG-221 (chef de projet, dans la ligne du PO « on ne compense pas en cou
 | Q-222-1 | Pause en T2 avec la prise du vélo due : `[Pris, Sauté, Reprendre]` sur la prise du vélo | `TriathlonDecisionRulesTest` « QA BUG-222 - paused in T2… » | OK |
 | Q-222-2 | Rafraîchissement ≤ 30 s au passage automatique après une relance du service par Android (`START_STICKY`, état pas encore chargé) | lecture de code | **KO mineur : BUG-223** (`segmentTick` jamais reprogrammé dans ce processus) |
 | Q-221-222 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 837 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+### 149.4 BUG-223 (11/12/2026, developpeur)
+Relance du service par Android (`START_STICKY`, intent nul, nouveau processus, état pas encore relu) : `segmentTick` est programmé aussi quand l'état est `null` ; il attend alors sans rien publier, puis rafraîchit un triathlon, s'arrête pour une séance simple ou quand le service a été arrêté (aucune séance). Toujours retiré avant d'être reposté.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| T-223-1 | Triathlon en cours, service relancé avec intent nul, `live.value == null` ⇒ après relecture, notification refaite à 30 s puis à 60 s | `LiveSessionServiceRestartTest` | rouge avant (« notification refaite dans les 30 s »), vert après |
+| T-223-2 | Triathlon, plusieurs `onStartCommand` ⇒ un seul rafraîchissement en attente | `LiveSessionServiceRestartTest` | vert (non-régression) |
+| T-223-3 | Séance simple relancée ⇒ aucun rafraîchissement périodique (30 s, 120 s) | `LiveSessionServiceRestartTest` | vert |
+| T-223-4 | Aucune séance en cours ⇒ service arrêté (`running` faux, `stopService`), rien de refait, plus aucune tâche sur le fil principal | `LiveSessionServiceRestartTest` | vert |
+| T-223 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 841 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+À revérifier sur le S25 : voir « Comment tester » de la fiche BUG-223 (`adb shell am crash` pendant le vélo).
