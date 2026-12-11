@@ -5237,3 +5237,72 @@ Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), e
 
 ### 148.3 Revue + QA (11/12/2026)
 Contrôles refaits par la QA (scripts propres : Node pour les textes et le HTML, ffprobe / ffmpeg pour les images, Chrome sans interface par le protocole DevTools pour le rendu) : cas 1 à 13 du § 148.1 confirmés. Longueurs 28 / 75 / 3 966 ; 4 puces identiques site / fiche ; aucune dose, aucun « Ironman / 70.3 / Half / Bike Fuel » ; 5 pages sans défilement horizontal à 360 (police 200 %), 390 et 1280 px ; capture 8 : jonction de la barre d'état uniforme au pixel. Verdict vert, aucun bug ouvert.
+
+## 149. Triathlon : petits défauts vus sur le S25 (BUG-217 à BUG-220) — revue + QA
+### 149.1 Cas de test (11/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-217-1 | Pastilles : plan vide « À composer », plan composé hors de la cible « Hors de la cible » (jaune), « Réinitialiser » ⇒ « À composer » ; parcours course puis vélo enregistrés ⇒ « Hors de la cible » × 2, aussi à la réouverture ; ouverture sur le premier segment à reprendre | `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK |
+| Q-217-2 | Lecteurs de `SegmentStatus` : `when` exhaustifs ; accueil, héros, calendrier, liste indépendants (existence d'un plan enregistré) | `grep` sur `app/src/main` | OK |
+| Q-217-3 | Recette PO : sur le segment affiché « Hors de la cible », chaque jauge hors de la cible dit le sens et l'écart chiffré | `TriathlonFuelingScreenTest` « QA BUG-217 - off-target segment… » | OK |
+| Q-218-1 | Raison « Glucides hors de la cible » : course 60 g/h, vélo ≤ 120 g/h ; séance simple 120 g/h ; `CARB_TARGET_ABOVE_SOFT_CAP` toujours 120 | `TriathlonFuelingDefectsTest` (développeur) | OK |
+| Q-218-2 | Intestin entraîné : course 90 g/h, vélo ≤ 120 g/h | `TriathlonFuelingDefectsTest` « QA BUG-218 - trained gut… » | OK |
+| Q-219-1 | Natation, T1, T2 : ni « Pris » ni « Sauté », ligne « Prochaine prise dans … · … » ; vélo inchangé ; prise due en T2 répondable ; séance simple et mode « prête » jamais concernés ; bouton du sport suivant ≥ 48 dp | `TriathlonLiveScreenTest` (développeur) | OK |
+| Q-219-2 | Natation dépassée : aucune prise du vélo due avant le départ du vélo (prise à vélo + 5 min, sondé à 40, 45, 47, 50, 53 min) | sondage (test temporaire retiré) | OK |
+| Q-219-3 | Recette PO : prise du vélo due en T2, après « Je pars courir » : ni déplacée ni fusionnée avec la prise de la course | `TriathlonLiveScreenTest` « QA BUG-219 - bike intake still due… » | OK ; **mais elle reste « À prendre » pendant toute la course et masque la prise de la course : BUG-221** |
+| Q-219-4 | Notification de séance en cours pendant la natation | sondage (test temporaire retiré) | **KO mineur : BUG-222** (`[Pris, Sauté, Pause]`) |
+| Q-220-1 | Aucune écriture du plan sans « Enregistrer le plan » : `replacePlan` seulement depuis `savePlan`, pas d'`onCleared`, pas de sauvegarde automatique ; « Quitter » ⇒ rien en base, réouverture « À composer » × 2 | `grep` ; `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK (pas un défaut) |
+| Q-217-220 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 814 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+### 149.2 BUG-221 et BUG-222 (11/12/2026, developpeur)
+Règle BUG-221 (chef de projet, dans la ligne du PO « on ne compense pas en course ») : une prise d'un sport restée sans réponse n'est plus la prise « À prendre » dès qu'un sport placé après le sien a commencé (« Je pars courir » ou passage automatique) ; en T2, la prise du vélo due reste répondable (BUG-219). Ni reportée, ni fusionnée, ni marquée : « Non confirmé » à la fin seulement (D3). BUG-222 : la notification suit la règle de l'écran du BUG-219 (`SegmentTimeline.quiet`, partagée). Séance simple inchangée.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| T-221-1 | Rappel du vélo sans réponse, « Je pars courir » à 100 min : carte « Prochaine prise » sur la prise de la course, rien du vélo ; à 125 min, « À prendre » sur la prise de la course, sans « +1 en attente » | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-2 | Passage automatique à la course (vélo à sa limite + 50 %, T2) : la prise de la course remplace celle du vélo | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-3 | T2 : la prise du vélo due garde « À prendre » et « Pris » (écran) et « Pris » de la notification la vise | `TriathlonDecisionRulesTest` | vert (non-régression BUG-219) |
+| T-221-4 | Notification en course : « Prochaine à … · Gel course », « Pris » vise la prise de la course | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-5 | Room en mémoire : rappel du vélo parti, « Je pars courir » à 60 min ⇒ « Pris » (notification) sur la prise de la course (avancée de 53 min) ; prise du vélo inchangée (heure, `FIRED`, nombre de prises) ; à l'heure de la course, prise de la course notifiée et visée ; arrêt ⇒ prise du vélo « Non confirmé » (D3) | `TriathlonLiveControllerTest` « BUG-221 - … » | rouge avant, vert après |
+| T-221-6 | « Pris » de l'écran pendant la course vise la prise de la course (ViewModel, horloge de l'appli) | `LiveSessionViewModelTest` « BUG-221 - … » | vert |
+| T-221-7 | Règles pures : `isPassed` (faux en T2, vrai au départ de la course, bouton ou automatique), `currentAt`, `unansweredAt`, état enregistré inchangé | `TriathlonDecisionRulesTest` « pure - … » | vert |
+| T-222-1 | Actions de la notification : natation `[Pause]` ; T1 après natation à sa limite `[Pause]` ; vélo `[Pris, Sauté, Pause]` ; T2 prise du vélo due `[Pris, Sauté, Pause]` ; T2 prise du vélo répondue `[Pause]` ; pause en natation `[Reprendre]` | `TriathlonDecisionRulesTest` | 4 rouges avant (natation, T1, T2 répondue, pause), verts après |
+| T-222-2 | Passage automatique d'un segment : notification refaite au bouton et toutes les 30 s (`LiveSessionService.segmentTick`) | lecture de code | OK (≤ 30 s de retard) |
+| T-NR-1 | Séance simple : notification `[Pris, Sauté, Pause]` sur la plus ancienne prise notifiée ; écran « À prendre » + « +1 en attente » ; `currentAt` / `unansweredAt` = `current` / `unanswered` ; jamais `quietSegment` | `TriathlonDecisionRulesTest` « single session - … », tests existants | vert |
+| T-221-222 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 833 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug` (aucune remarque sur les fichiers touchés), `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+À revérifier sur le S25 : voir « Comment tester » des fiches BUG-221 et BUG-222. Non traité (signalé) : la notification « Prises » du rappel du vélo, si elle reste dans le volet, garde ses propres « Pris » / « Sauté » pour cette prise.
+
+### 149.3 BUG-221 et BUG-222 : revue + QA (11/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-221-1 | Horloge obligatoire de `LiveSessionViewModel` : 8 points de construction, `LiveGraph.kt` passe `container.clock::millis` (celle de l'écran), aucune horloge système | `grep` ; `ProductionClockGuardTest` | OK |
+| Q-221-2 | « Pris » / « Sauté » : écran sur `currentAt(clock())` ; notification sur l'identifiant porté par l'intent (`decisionAt`) ; course ⇒ prise de la course, T2 ⇒ prise du vélo due | lecture ; tests du développeur | OK |
+| Q-221-3 | Processus tué puis relancé pendant la course, prise du vélo sans réponse : `reschedule` ⇒ « Pris » de la notification sur la prise de la course ; prise du vélo `FIRED` à son heure ; en pause, idem | `TriathlonLiveControllerTest` « QA BUG-221 - process killed and restarted in the run… » | OK |
+| Q-221-4 | Pause pendant la course : `[Pris, Sauté, Reprendre]`, « Pris » sur la prise de la course ; écran : prise de la course, aucun « en attente » | `TriathlonDecisionRulesTest` « QA BUG-221 - paused in the run… » | OK |
+| Q-221-5 | Frise pendant la course : prochaine prise = celle de la course ; la perle du vélo `FIRED` reste « en cours » (ambre), comme toute prise notifiée sans réponse (068) | `TriathlonDecisionRulesTest` « QA BUG-221 - timeline in the run… » | OK (constat signalé, choix de design si besoin) |
+| Q-221-6 | Notification « Prises » du rappel du vélo encore dans le volet pendant la course : son « Pris » marque la prise du vélo seulement (intent), retirée au premier rappel de la course | lecture | OK, pas gênant (à garder) |
+| Q-222-1 | Pause en T2 avec la prise du vélo due : `[Pris, Sauté, Reprendre]` sur la prise du vélo | `TriathlonDecisionRulesTest` « QA BUG-222 - paused in T2… » | OK |
+| Q-222-2 | Rafraîchissement ≤ 30 s au passage automatique après une relance du service par Android (`START_STICKY`, état pas encore chargé) | lecture de code | **KO mineur : BUG-223** (`segmentTick` jamais reprogrammé dans ce processus) |
+| Q-221-222 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 837 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+### 149.4 BUG-223 (11/12/2026, developpeur)
+Relance du service par Android (`START_STICKY`, intent nul, nouveau processus, état pas encore relu) : `segmentTick` est programmé aussi quand l'état est `null` ; il attend alors sans rien publier, puis rafraîchit un triathlon, s'arrête pour une séance simple ou quand le service a été arrêté (aucune séance). Toujours retiré avant d'être reposté.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| T-223-1 | Triathlon en cours, service relancé avec intent nul, `live.value == null` ⇒ après relecture, notification refaite à 30 s puis à 60 s | `LiveSessionServiceRestartTest` | rouge avant (« notification refaite dans les 30 s »), vert après |
+| T-223-2 | Triathlon, plusieurs `onStartCommand` ⇒ un seul rafraîchissement en attente | `LiveSessionServiceRestartTest` | vert (non-régression) |
+| T-223-3 | Séance simple relancée ⇒ aucun rafraîchissement périodique (30 s, 120 s) | `LiveSessionServiceRestartTest` | vert |
+| T-223-4 | Aucune séance en cours ⇒ service arrêté (`running` faux, `stopService`), rien de refait, plus aucune tâche sur le fil principal | `LiveSessionServiceRestartTest` | vert |
+| T-223 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 841 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+À revérifier sur le S25 : voir « Comment tester » de la fiche BUG-223 (`adb shell am crash` pendant le vélo).
+
+#### 149.4 bis BUG-223 — revue + QA (11/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-223-1 | Triathlon relancé puis séance arrêtée ⇒ rafraîchissement éteint de lui-même (`running` faux), aucune tâche restante | `LiveSessionServiceRestartTest` | OK |
+| Q-223-2 | Triathlon relancé puis service détruit (séance en cours) ⇒ `onDestroy` retire `segmentTick` | `LiveSessionServiceRestartTest` | OK |
+| Q-223-3 | État `null` service en marche (relecture sans publication) ⇒ attente sans rien publier, un seul passage en attente ≤ 30 s | `LiveSessionServiceRestartTest` | OK (boucle à 30 s assumée, sans wakelock) |
+| Q-223 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 844 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |

@@ -32,7 +32,8 @@ internal fun NavGraphBuilder.liveGraph(navController: NavHostController, startSe
                             container.liveSession.scheduler
                         )
                             .degraded
-                    }
+                    },
+                    clock = container.clock::millis
                 )
             }
         )

@@ -98,15 +98,42 @@ data class LiveSessionUi(
      */
     val silent: Boolean get() = session?.sport?.remindersDuringEffort == false
 
-    /** Prise sur laquelle agissent « Pris » / « Sauté ». */
+    /**
+     * Prise sur laquelle agissent « Pris » / « Sauté », sans tenir compte de l'heure : celle d'une séance simple
+     * (inchangée). Un triathlon passe par [currentAt].
+     */
     val current: ScheduledIntakeEntity? get() = ReminderPlan.current(intakes)
 
     /**
+     * Prise sur laquelle agissent « Pris » / « Sauté » à [nowMs] : [current] pour une séance simple ; pour un
+     * triathlon (BUG-221), sans les prises d'un sport dépassé (`SegmentTimeline.currentIntake`) : après le départ de la
+     * course, jamais une prise du vélo.
+     */
+    fun currentAt(nowMs: Long): ScheduledIntakeEntity? {
+        val timeline = timeline ?: return current
+        val session = session ?: return current
+        return timeline.currentIntake(intakes, LiveSessionModel.elapsedMs(session, nowMs))
+    }
+
+    /**
      * Prises notifiées restées sans réponse, hors la prise courante (« +N en attente » de la carte « À prendre »,
-     * ticket 037, CA4). Les prises `MISSED` n'en font pas partie.
+     * ticket 037, CA4). Les prises `MISSED` n'en font pas partie. Séance simple ; un triathlon passe par [unansweredAt].
      */
     val unanswered: Int get() = intakes.count { it.status == IntakeStatus.FIRED } -
         if (current?.status == IntakeStatus.FIRED) 1 else 0
+
+    /**
+     * [unanswered] à [nowMs] : pour un triathlon (BUG-221), sans les prises d'un sport dépassé (une prise du vélo restée
+     * sans réponse ne compte pas « en attente » pendant la course : on ne la compense pas).
+     */
+    fun unansweredAt(nowMs: Long): Int {
+        val timeline = timeline ?: return unanswered
+        val session = session ?: return unanswered
+        val elapsedMs = LiveSessionModel.elapsedMs(session, nowMs)
+        val current = timeline.currentIntake(intakes, elapsedMs)
+        return intakes.count { it.status == IntakeStatus.FIRED && !timeline.isPassed(it, elapsedMs) } -
+            if (current?.status == IntakeStatus.FIRED) 1 else 0
+    }
 
     /**
      * Prises manquées (rattrapage refusé après plus de 5 min, recette PO point 2) : « N prises manquées — ne pas
@@ -114,10 +141,24 @@ data class LiveSessionUi(
      */
     val missed: Int get() = intakes.count { it.status == IntakeStatus.MISSED }
 
+    /**
+     * BUG-219 : triathlon dans un segment sans prise (natation, T1, T2 : `LiveSegment.remindersDuringEffort` faux) à
+     * [nowMs] : ni « Pris » ni « Sauté », la prochaine prise en une ligne sobre au lieu de la carte ambre. Une prise
+     * **due** (rappel parti, sans réponse, carte « À prendre ») garde carte et boutons : elle attend une réponse. Séance
+     * simple, natation seule et mode « prête » : toujours faux (inchangés).
+     */
+    fun quietSegment(nowMs: Long): Boolean {
+        val timeline = timeline ?: return false
+        val session = session ?: return false
+        if (ready) return false
+        // BUG-222 : même règle que la notification de séance en cours (`SegmentTimeline.quiet`).
+        return timeline.quiet(LiveSessionModel.elapsedMs(session, nowMs), currentAt(nowMs))
+    }
+
     /** État de la carte du haut à [nowMs] (ticket 037). */
     fun cardState(nowMs: Long): IntakeCardState {
         val session = session ?: return IntakeCardState.NONE
-        val current = current
+        val current = currentAt(nowMs)
         return when {
             // Pas encore démarrée (ticket 040) : rien n'est dû, même une prise prévue au départ.
             ready -> if (current == null) IntakeCardState.NONE else IntakeCardState.UPCOMING

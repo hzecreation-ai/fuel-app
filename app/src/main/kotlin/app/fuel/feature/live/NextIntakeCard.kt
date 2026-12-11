@@ -118,7 +118,7 @@ internal fun NextIntakeCard(
             }
 
             IntakeCardState.DUE -> if (current != null) {
-                DueHeader(ui.unanswered, ink, palette.tertiary)
+                DueHeader(ui.unansweredAt(nowMs), ink, palette.tertiary)
                 // CA2 (037) : temps écoulé depuis l'heure prévue, en temps de séance (figé en pause).
                 FigureAndBadges(
                     LiveSessionModel.formatOverdue(LiveSessionModel.overdueMs(session, current, nowMs)),

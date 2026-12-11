@@ -501,4 +501,82 @@ class TriathlonLiveControllerTest {
         assertEquals(0L, timeline.segment(0)!!.startMs)
         assertEquals(43 * min, timeline.segment(2)!!.startMs)
     }
+
+    // --- BUG-221 ---
+
+    /** Prise visée par l'action « Pris » de la notification de séance en cours à l'heure simulée. */
+    private fun notificationTakenIntakeId(): Long? {
+        val notification = ReminderNotifications.buildLive(context, live, degraded = false, nowWallMs = now)
+        val taken = notification.actions.orEmpty()
+            .firstOrNull { it.title.toString() == context.getString(app.fuel.R.string.action_taken) } ?: return null
+        return shadowOf(taken.actionIntent).savedIntent.getLongExtra(NotificationActionReceiver.EXTRA_INTAKE_ID, -1)
+    }
+
+    /**
+     * BUG-221 (Room en mémoire) : rappel du vélo parti sans réponse, puis « Je pars courir » : la notification propose
+     * la prise de la course, à son heure, jamais celle du vélo. La prise du vélo n'est ni déplacée ni fusionnée ; elle
+     * garde son statut et passe « Non confirmé » à la fin de la séance (défaut D3), comme avant.
+     */
+    @Test
+    fun `BUG-221 - bike reminder left unanswered then Je pars courir - the run intake is the one to answer`() {
+        started()
+        advance(36 * min)
+        assertTrue(press())
+        // Première prise du vélo (56 min) : rappel parti, pas de réponse.
+        advance(20 * min)
+        runBlocking { controller.fireDue() }
+        val bike = live.intakes.single { it.status == IntakeStatus.FIRED }
+        assertEquals(2, bike.segmentPosition)
+        assertEquals(bike.id, notificationTakenIntakeId())
+        // « Je pars courir » à 60 min (course prévue à 113) : les prises de la course avancent de 53 min.
+        advance(4 * min)
+        assertTrue(press())
+        val firstRun = live.intakes.filter { it.segmentPosition == 4 }.minBy { it.plannedOffsetSec }
+        assertEquals((RUN_START_MIN + 15 - 53) * 60, firstRun.plannedOffsetSec)
+        assertEquals(firstRun.id, notificationTakenIntakeId())
+        // Prise du vélo inchangée : même heure, toujours notifiée sans réponse, pas de prise en plus.
+        val bikeNow = live.intakes.single { it.id == bike.id }
+        assertEquals(bike.plannedOffsetSec, bikeNow.plannedOffsetSec)
+        assertEquals(IntakeStatus.FIRED, bikeNow.status)
+        assertEquals(1 + RUN_INTAKES_MIN.size, live.intakes.size)
+        // À l'heure de la prise de la course : notifiée, c'est elle que visent « Pris » / « Sauté ».
+        advance(15 * min)
+        runBlocking { controller.fireDue() }
+        assertEquals(IntakeStatus.FIRED, live.intakes.single { it.id == firstRun.id }.status)
+        assertEquals(firstRun.id, notificationTakenIntakeId())
+        // Fin : la prise du vélo restée sans réponse passe « Non confirmé » (D3), rien de plus.
+        assertEquals(id, runBlocking { controller.stop() })
+        val statuses = runBlocking { sessions.getDetails(id)!! }.orderedIntakes().associate { it.id to it.status }
+        assertEquals(IntakeStatus.MISSED, statuses[bike.id])
+    }
+
+    /**
+     * QA BUG-221 (revue + QA du 11/12/2026) : processus tué puis relancé pendant la course, une prise du vélo restée
+     * sans réponse : après la relecture en base (`reschedule`), la notification vise la prise de la course, la prise du
+     * vélo reste notifiée à son heure (ni reportée, ni marquée) ; en pause, « Pris » vise toujours la prise de la course.
+     */
+    @Test
+    fun `QA BUG-221 - process killed and restarted in the run - the run intake stays the one to answer`() {
+        started()
+        advance(36 * min)
+        assertTrue(press())
+        advance(20 * min)
+        runBlocking { controller.fireDue() }
+        val bike = live.intakes.single { it.status == IntakeStatus.FIRED }
+        advance(4 * min)
+        assertTrue(press())
+        val firstRun = live.intakes.filter { it.segmentPosition == 4 }.minBy { it.plannedOffsetSec }
+        // Processus tué, puis relancé 2 min plus tard, dans la course.
+        advance(2 * min)
+        controller = newController()
+        runBlocking { controller.reschedule() }
+        assertEquals(firstRun.id, notificationTakenIntakeId())
+        val bikeNow = live.intakes.single { it.id == bike.id }
+        assertEquals(IntakeStatus.FIRED, bikeNow.status)
+        assertEquals(bike.plannedOffsetSec, bikeNow.plannedOffsetSec)
+        // Pause pendant la course : « Pris » / « Sauté » restent sur la prise de la course.
+        runBlocking { controller.pause() }
+        advance(5 * min)
+        assertEquals(firstRun.id, notificationTakenIntakeId())
+    }
 }

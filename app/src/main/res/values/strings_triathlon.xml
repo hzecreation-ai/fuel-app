@@ -131,6 +131,8 @@
     <string name="fueling_tri_bike_nothing_at_all">Rien à emporter pour le vélo : bois selon ta soif.</string>
     <string name="fueling_tri_in_target_pill">Dans la cible</string>
     <string name="fueling_tri_to_compose_pill">À composer</string>
+    <!-- BUG-217 : plan composé (enregistré ou non) dont une jauge sort de la cible. -->
+    <string name="fueling_tri_off_target_pill">Hors de la cible</string>
     <string name="fueling_tri_no_carbs_pill">Pas de glucides</string>
     <string name="fueling_tri_nothing_pill">Rien à prendre</string>
     <string name="fueling_tri_excess_item">%1$s : %2$s</string>

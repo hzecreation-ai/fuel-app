@@ -247,7 +247,14 @@ class OfflineJourneyTest {
         // 4. Séance en cours : démarrage (alarmes locales), une prise « Pris », fin de séance.
         assertEquals(StartResult.Started, runBlocking { controller.start(sessionId) })
         val live = viewModels.track(
-            LiveSessionViewModel(sessionId, sessions, profiles, controller, BackgroundErrors.handler(NoReport))
+            LiveSessionViewModel(
+                sessionId,
+                sessions,
+                profiles,
+                controller,
+                BackgroundErrors.handler(NoReport),
+                clock = clock::millis
+            )
         )
         viewModels.launchInBackground { live.state.collect {} }
         show {

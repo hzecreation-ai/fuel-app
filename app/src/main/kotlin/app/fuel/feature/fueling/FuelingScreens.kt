@@ -526,7 +526,10 @@ private fun PlanSection(
         InfoBlock(
             variant = InfoBlockVariant.Warning,
             title = stringResource(R.string.fueling_issues),
-            text = state.issues.joinToString("\n") { "• " + it.text(resources, state.parameters) },
+            // BUG-218 : triathlon, plafond du segment affiché.
+            text = state.issues.joinToString("\n") {
+                "• " + it.text(resources, state.parameters, state.issueCarbsCapGramsPerHour)
+            },
             modifier = Modifier.padding(bottom = FuelDimens.blockGap)
         )
     }

@@ -41,19 +41,46 @@ data class LiveSnapshot(
 
     val statuses: Map<Long, IntakeStatus> get() = intakes.associate { it.id to it.status }
 
-    /** Prise sur laquelle agissent « Pris » / « Sauté ». */
+    /** Prise sur laquelle agissent « Pris » / « Sauté », sans tenir compte de l'heure (séance simple). */
     val current: ScheduledIntakeEntity? get() = ReminderPlan.current(intakes)
+
+    /**
+     * Prise courante à l'heure murale [nowWallMs] : [current] pour une séance simple ; pour un triathlon (BUG-221), sans
+     * les prises d'un sport dépassé (`SegmentTimeline.currentIntake`).
+     */
+    fun currentAt(nowWallMs: Long): ScheduledIntakeEntity? {
+        val timeline = timeline ?: return current
+        return timeline.currentIntake(intakes, ReminderPlan.elapsedMs(session, nowWallMs))
+    }
+
+    /**
+     * BUG-222 : prise que proposent « Pris » / « Sauté » à [nowWallMs] : [currentAt], sauf pour un triathlon dans un
+     * segment calme (`SegmentTimeline.quiet` : natation, T1, T2 sans prise due), où il n'y en a pas. Séance simple
+     * inchangée.
+     */
+    fun decisionAt(nowWallMs: Long): ScheduledIntakeEntity? {
+        val current = currentAt(nowWallMs) ?: return null
+        val timeline = timeline ?: return current
+        return current.takeUnless { timeline.quiet(ReminderPlan.elapsedMs(session, nowWallMs), it) }
+    }
 
     /** Glucides des prises `TAKEN` (HIS-1 CA2). */
     val realizedCarbsG: Double get() = intakes.filter { it.status == IntakeStatus.TAKEN }.sumOf { it.carbsG }
 
-    /** Prochain rappel à venir ou en attente de réponse. */
+    /**
+     * Prochain rappel à venir ou en attente de réponse ; pour un triathlon (BUG-221), jamais celui d'une prise d'un
+     * sport dépassé.
+     */
     fun nextReminder(nowWallMs: Long): LiveReminder? {
         val statuses = statuses
+        val passed = timeline?.let { timeline ->
+            val elapsedMs = ReminderPlan.elapsedMs(session, nowWallMs)
+            intakes.filter { timeline.isPassed(it, elapsedMs) }.map { it.id }.toSet()
+        }.orEmpty()
         return reminders.sortedBy { it.offsetSec }.firstOrNull { reminder ->
             when (val id = reminder.intakeId) {
                 null -> ReminderPlan.plannedWallMs(session, reminder.offsetSec) > nowWallMs
-                else -> statuses[id] == IntakeStatus.PENDING || statuses[id] == IntakeStatus.FIRED
+                else -> id !in passed && (statuses[id] == IntakeStatus.PENDING || statuses[id] == IntakeStatus.FIRED)
             }
         }
     }

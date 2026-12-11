@@ -59,8 +59,14 @@ internal fun MultisportLeg.fuelingLabelRes(): Int = when (this) {
 /** Pastille d'état d'un segment : couleur + icône + mot. */
 internal fun SegmentStatus.pill(): Pair<StatusPillState, Int> = when (this) {
     SegmentStatus.IN_TARGET -> StatusPillState.InTarget to R.string.fueling_tri_in_target_pill
+
     SegmentStatus.TO_COMPOSE -> StatusPillState.ToCompose to R.string.fueling_tri_to_compose_pill
+
+    // BUG-217 : plan composé hors de la cible : jaune « à surveiller » ; les jauges du segment disent laquelle.
+    SegmentStatus.OFF_TARGET -> StatusPillState.Warning to R.string.fueling_tri_off_target_pill
+
     SegmentStatus.NO_CARBS -> StatusPillState.Neutral to R.string.fueling_tri_no_carbs_pill
+
     SegmentStatus.NOTHING -> StatusPillState.Neutral to R.string.fueling_tri_nothing_pill
 }
 
