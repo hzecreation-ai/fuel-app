@@ -298,4 +298,32 @@ class TriathlonLiveScreenTest {
         val ready = ui().copy(session = session.copy(status = SessionStatus.PLANNED, startedAt = null))
         assertFalse(ready.quietSegment(t0))
     }
+
+    /**
+     * Recette PO du BUG-219 (QA) : la prise du vélo restée due en T2 n'est, après « Je pars courir », ni déplacée sur la
+     * course ni fusionnée avec la première prise de la course (heures et nombre de prises inchangés). Elle reste en
+     * revanche la carte « À prendre » pendant la course tant qu'on n'y répond pas : BUG-221.
+     */
+    @Test
+    fun `QA BUG-219 - bike intake still due after Je pars courir - neither moved nor merged into the run`() {
+        val starts = mapOf(0 to t0, 2 to t0 + 36 * min, 4 to t0 + 100 * min)
+        val timeline = SegmentTimeline.of(session, segments(starts))!!
+        val fired = listOf(intakes[0].copy(status = IntakeStatus.FIRED), intakes[1])
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session,
+            intakes = timeline.prescribed(fired),
+            timeline = timeline
+        )
+        assertEquals(4, timeline.current(101 * min).position)
+        assertEquals(2, ui.intakes.size)
+        val bike = ui.intakes.first { it.id == intakes[0].id }
+        val run = ui.intakes.first { it.id == intakes[1].id }
+        // Vélo démarré à 36 min (prévu 36) : la prise du vélo garde son heure (56 min).
+        assertEquals((TriathlonLiveFixtures.BIKE_START_MIN + 20) * 60, bike.plannedOffsetSec)
+        // Course démarrée à 100 min (prévue 113) : sa prise est avancée de l'écart, rien d'autre.
+        assertEquals((TriathlonLiveFixtures.RUN_START_MIN + 15 - 13) * 60, run.plannedOffsetSec)
+        assertEquals(IntakeStatus.PENDING, run.status)
+        assertEquals(intakes[1].label, run.label)
+    }
 }

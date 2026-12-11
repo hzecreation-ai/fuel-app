@@ -30,3 +30,9 @@ Les pastilles ne sont **pas périmées** : elles sont recalculées à chaque cha
 - `app/src/main/kotlin/app/fuel/feature/fueling/FuelingViewModel.kt`, `FuelingSegments.kt`
 - `app/src/main/res/values/strings_triathlon.xml`
 - Tests : `app/src/test/kotlin/app/fuel/feature/fueling/TriathlonFuelingDefectsTest.kt` (nouveau), `TriathlonFuelingScreenTest.kt`
+
+## Revue + QA (11/12/2026)
+**Verdict : vert.**
+- Revue : `SegmentStatus` n'est lu que dans `fueling/` (`pill()`, exhaustif avec `OFF_TARGET` ; `NothingToCompose` ; `openingLeg`). L'accueil, le héros, le calendrier et la liste ne lisent pas cet état : leur « À composer » vient de l'existence d'un plan enregistré (`HeroStep.COMPOSE`, `CalendarDisc.ToCompose`), donc ils ne changent pas. Plan vide ⇒ `TO_COMPOSE` (avant le test des jauges) ; segment sans glucides ⇒ `NO_CARBS` / `NOTHING` comme avant. `openingLeg` ouvre toujours sur le premier segment à reprendre. Pastille `StatusPillState.Warning` : composant existant (triangle + mot + couleur), libellé repris dans la description de la carte (`fueling_tri_segment_description`).
+- Recette PO (`docs/revues/2026-12-11-bug217-219-po.md` § 1) : mot et niveau jaune acceptés. Condition vérifiée : sur le segment affiché « Hors de la cible », chaque jauge hors de la cible dit le sens et l'écart (« Manque … » / « … de trop ») — test ajouté `TriathlonFuelingScreenTest` « QA BUG-217 - off-target segment - each off-target gauge says direction and amount » (OK). Seul cas sans chiffre, inchangé et voulu : un écart trop petit pour s'écrire (`GaugePhrase.BELOW_WORD` / `ABOVE_WORD`).
+- Tests du développeur relancés : OK. Suite complète : voir `docs/tests.md` § 149.

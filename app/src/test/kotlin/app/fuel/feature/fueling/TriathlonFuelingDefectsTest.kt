@@ -76,8 +76,11 @@ class TriathlonFuelingDefectsTest {
         db.close()
     }
 
-    private fun triathlon(preset: TriathlonPreset = TriathlonPreset.STANDARD): Long {
-        val request = TriathlonForm().withFormat(preset, hasFtp = false).toRequest(host, UserProfile())!!
+    private fun triathlon(
+        preset: TriathlonPreset = TriathlonPreset.STANDARD,
+        profile: UserProfile = UserProfile()
+    ): Long {
+        val request = TriathlonForm().withFormat(preset, hasFtp = false).toRequest(host, profile)!!
         val calculation = (MultisportCalculator().calculate(request) as MultisportOutcome.Success).calculation
         return runBlocking {
             sessions.createMultisport(
@@ -199,6 +202,30 @@ class TriathlonFuelingDefectsTest {
         val bikeCap = vm.state.value.issueCarbsCapGramsPerHour!!
         assertTrue(bikeCap <= EngineParameters.DEFAULT.composition.carbsSoftCapGramsPerHour)
         assertEquals(minOf(120.0, vm.state.value.targets!!.sessionCarbsSoftCapGramsPerHour!!), bikeCap, 1e-9)
+    }
+
+    /** QA : intestin entraîné, la course cite son plafond relevé (90 g/h), le vélo jamais plus de 120 g/h. */
+    @Test
+    fun `QA BUG-218 - trained gut - the run reason quotes 90 g per h`() {
+        add(ProductEntity(name = "Barre XXL", type = ProductType.BAR, carbsG = 100.0, isFavorite = true))
+        val vm = viewModel(triathlon(TriathlonPreset.STANDARD, UserProfile(trainedGut = true)))
+        ready(vm, libraryCount = 1)
+        vm.selectLeg(MultisportLeg.RUN)
+        vm.propose()
+
+        val state = vm.state.value
+        assertTrue(state.issues.toString(), ProposalIssue.CARB_TARGET_NOT_REACHED in state.issues)
+        val trainedRunCap = EngineParameters.DEFAULT.multisport.trainedGutRunCarbCapGramsPerHour
+        assertEquals(90.0, trainedRunCap, 1e-9)
+        assertEquals(trainedRunCap, state.issueCarbsCapGramsPerHour!!, 1e-9)
+        assertEquals(
+            resources.getString(R.string.proposal_issue_carb_target_not_reached, "90"),
+            ProposalIssue.CARB_TARGET_NOT_REACHED.text(resources, state.parameters, state.issueCarbsCapGramsPerHour)
+        )
+        vm.selectLeg(MultisportLeg.BIKE)
+        assertTrue(
+            vm.state.value.issueCarbsCapGramsPerHour!! <= EngineParameters.DEFAULT.composition.carbsSoftCapGramsPerHour
+        )
     }
 
     @Test

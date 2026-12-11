@@ -27,3 +27,9 @@
 ## Fichiers modifiés
 - `app/src/main/kotlin/app/fuel/feature/fueling/ProposalIssueTexts.kt`, `FuelingViewModel.kt`, `FuelingScreens.kt`
 - Tests : `app/src/test/kotlin/app/fuel/feature/fueling/TriathlonFuelingDefectsTest.kt`
+
+## Revue + QA (11/12/2026)
+**Verdict : vert.**
+- Revue : un seul appelant de `ProposalIssue.text` dans l'appli (`PlanSection`), qui passe `issueCarbsCapGramsPerHour`. Les cibles lues sont celles du segment affiché (`FuelingUiState.targets`, recopiées par `showing`). Règle identique à `PlanComposer` (`min(120, sessionCarbsSoftCapGramsPerHour)`). `CARB_TARGET_ABOVE_SOFT_CAP` cite toujours 120 g/h. Séance simple : `null` ⇒ 120 g/h, inchangé (même si une séance simple porte un plafond de séance, BUG-172 : hors du périmètre, texte inchangé comme demandé).
+- Remarque (sans bug) : la proposition borne les glucides à `min(cible + 10 %, 120 g/h × durée)`. Pour la course, la cible est déjà ramenée à 60 g/h (ou 90 g/h) par le moteur : le plafond cité est donc bien celui qui a réduit la cible.
+- Test ajouté : `TriathlonFuelingDefectsTest` « QA BUG-218 - trained gut - the run reason quotes 90 g per h » (intestin entraîné ⇒ « … (90 g/h, eau, sodium). », vélo ≤ 120) : OK. Sans intestin entraîné (60 g/h) et séance simple (120 g/h) : tests du développeur, OK.

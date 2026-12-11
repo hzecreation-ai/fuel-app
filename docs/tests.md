@@ -5237,3 +5237,19 @@ Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), e
 
 ### 148.3 Revue + QA (11/12/2026)
 Contrôles refaits par la QA (scripts propres : Node pour les textes et le HTML, ffprobe / ffmpeg pour les images, Chrome sans interface par le protocole DevTools pour le rendu) : cas 1 à 13 du § 148.1 confirmés. Longueurs 28 / 75 / 3 966 ; 4 puces identiques site / fiche ; aucune dose, aucun « Ironman / 70.3 / Half / Bike Fuel » ; 5 pages sans défilement horizontal à 360 (police 200 %), 390 et 1280 px ; capture 8 : jonction de la barre d'état uniforme au pixel. Verdict vert, aucun bug ouvert.
+
+## 149. Triathlon : petits défauts vus sur le S25 (BUG-217 à BUG-220) — revue + QA
+### 149.1 Cas de test (11/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-217-1 | Pastilles : plan vide « À composer », plan composé hors de la cible « Hors de la cible » (jaune), « Réinitialiser » ⇒ « À composer » ; parcours course puis vélo enregistrés ⇒ « Hors de la cible » × 2, aussi à la réouverture ; ouverture sur le premier segment à reprendre | `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK |
+| Q-217-2 | Lecteurs de `SegmentStatus` : `when` exhaustifs ; accueil, héros, calendrier, liste indépendants (existence d'un plan enregistré) | `grep` sur `app/src/main` | OK |
+| Q-217-3 | Recette PO : sur le segment affiché « Hors de la cible », chaque jauge hors de la cible dit le sens et l'écart chiffré | `TriathlonFuelingScreenTest` « QA BUG-217 - off-target segment… » | OK |
+| Q-218-1 | Raison « Glucides hors de la cible » : course 60 g/h, vélo ≤ 120 g/h ; séance simple 120 g/h ; `CARB_TARGET_ABOVE_SOFT_CAP` toujours 120 | `TriathlonFuelingDefectsTest` (développeur) | OK |
+| Q-218-2 | Intestin entraîné : course 90 g/h, vélo ≤ 120 g/h | `TriathlonFuelingDefectsTest` « QA BUG-218 - trained gut… » | OK |
+| Q-219-1 | Natation, T1, T2 : ni « Pris » ni « Sauté », ligne « Prochaine prise dans … · … » ; vélo inchangé ; prise due en T2 répondable ; séance simple et mode « prête » jamais concernés ; bouton du sport suivant ≥ 48 dp | `TriathlonLiveScreenTest` (développeur) | OK |
+| Q-219-2 | Natation dépassée : aucune prise du vélo due avant le départ du vélo (prise à vélo + 5 min, sondé à 40, 45, 47, 50, 53 min) | sondage (test temporaire retiré) | OK |
+| Q-219-3 | Recette PO : prise du vélo due en T2, après « Je pars courir » : ni déplacée ni fusionnée avec la prise de la course | `TriathlonLiveScreenTest` « QA BUG-219 - bike intake still due… » | OK ; **mais elle reste « À prendre » pendant toute la course et masque la prise de la course : BUG-221** |
+| Q-219-4 | Notification de séance en cours pendant la natation | sondage (test temporaire retiré) | **KO mineur : BUG-222** (`[Pris, Sauté, Pause]`) |
+| Q-220-1 | Aucune écriture du plan sans « Enregistrer le plan » : `replacePlan` seulement depuis `savePlan`, pas d'`onCleared`, pas de sauvegarde automatique ; « Quitter » ⇒ rien en base, réouverture « À composer » × 2 | `grep` ; `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK (pas un défaut) |
+| Q-217-220 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 814 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |

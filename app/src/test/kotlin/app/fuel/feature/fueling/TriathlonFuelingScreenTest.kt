@@ -39,11 +39,14 @@ import app.fuel.domain.toSegments
 import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.CompositionTargets
+import app.fuel.engine.composition.GaugeStatus
+import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.feature.session.SessionFormat
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.waitFor
+import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.theme.FuelTheme
 import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.first
@@ -278,6 +281,48 @@ class TriathlonFuelingScreenTest {
         ).assertExists()
         composeRule.onAllNodesWithText(text(R.string.fueling_tri_to_compose_pill), useUnmergedTree = true)
             .assertCountEquals(1)
+    }
+
+    /**
+     * Recette PO du BUG-217 (QA) : sur le segment affiché « Hors de la cible », chaque jauge hors de la cible dit dans
+     * quel sens et de combien (« Manque … » / « … de trop »), sinon la pastille jaune ne dit pas quoi regarder.
+     */
+    @Test
+    fun `QA BUG-217 - off-target segment - each off-target gauge says direction and amount`() {
+        val gel = runBlocking {
+            products.get(
+                products.add(ProductEntity(name = "Gel tri", type = ProductType.GEL, carbsG = 25.0, isFavorite = true))
+            )!!
+        }
+        val vm = show(triathlon(TriathlonPreset.STANDARD))
+        composeRule.waitFor { vm.state.value.library.any { it.id == gel.id } }
+        composeRule.runOnIdle { vm.addProduct(gel) }
+        composeRule.waitFor { vm.state.value.lines.isNotEmpty() && vm.state.value.evaluation != null }
+        val state = vm.state.value
+        assertEquals(SegmentStatus.OFF_TARGET, state.selectedSegment!!.status)
+        val offTarget = state.evaluation!!.gauges.filter {
+            it.status == GaugeStatus.BELOW ||
+                it.status == GaugeStatus.ABOVE
+        }
+        assertEquals(true, offTarget.isNotEmpty())
+        offTarget.forEach { gauge ->
+            val display = FuelingGaugeModel.display(gauge, state.parameters.composition, planEmpty = false)
+            val unit = text(
+                when (gauge.nutrient) {
+                    Nutrient.CARBS -> R.string.fueling_j_unit_g
+                    Nutrient.WATER -> R.string.fueling_j_unit_ml
+                    Nutrient.SODIUM -> R.string.fueling_j_unit_mg
+                }
+            )
+            val expectedPhrase = when (display.phrase) {
+                GaugePhrase.MISSING -> R.string.fueling_j_gauge_missing
+                GaugePhrase.EXCESS -> R.string.fueling_j_gauge_excess
+                else -> error("${gauge.nutrient} hors de la cible sans écart chiffré : ${display.phrase}")
+            }
+            val phrase = text(expectedPhrase, NutrientKit.widenThousands(display.gap!!), unit)
+            composeRule.onAllNodes(hasContentDescription(phrase, substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().let { assertEquals(phrase, true, it.isNotEmpty()) }
+        }
     }
 
     @Test

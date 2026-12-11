@@ -27,3 +27,9 @@ Aucune. Tests ajoutés pour verrouiller le comportement.
 
 ## Fichiers modifiés
 - Tests seulement : `app/src/test/kotlin/app/fuel/feature/fueling/TriathlonFuelingDefectsTest.kt`, `TriathlonFuelingScreenTest.kt`
+
+## Revue + QA (11/12/2026)
+**Verdict : la démonstration « pas un défaut reproductible » tient ; fiche à clore côté code, à revoir sur le S25 si le porteur le revoit.**
+- Écritures d'éléments de plan dans l'appli (`grep` de `SessionRepository`) : `replacePlan` seulement depuis `FuelingViewModel.savePlan` (2 appels : séance simple, triathlon) ; `replaceSchedule` / `replaceMultisportSchedule` seulement depuis `ScheduleViewModel` (écran « Horaires des prises ») ; `create` / `createMultisport` / `updateMultisportCalculation` / `updateCalculation` n'écrivent aucun élément. Aucun `onCleared` dans `FuelingViewModel`, aucune sauvegarde automatique : `propose`, `selectLeg`, `reset`, `addProduct` et les modèles ne touchent que l'état et le `SavedStateHandle`.
+- « Quitter » du dialogue appelle `onBack` / `onClose` sans `onSave` ; le ViewModel est lié à l'entrée de navigation (`viewModel()` dans `FuelingGraph`), détruit avec elle. Un changement d'onglet peut garder l'entrée et sa saisie en mémoire, mais n'écrit rien en base : l'accueil (« Voir le plan / Caler les horaires ») ne lit que la base.
+- Tests du développeur (ViewModel sur Room en mémoire et écran réel) relancés : OK.
