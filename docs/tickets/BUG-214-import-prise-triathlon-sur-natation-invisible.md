@@ -1,6 +1,6 @@
 # BUG-214 — Import : une prise d'un triathlon rattachée à la natation est acceptée mais invisible dans les horaires
 
-- **Statut** : en revue (11/12/2026) — ouvert le 10/12/2026 (revue + QA du 085-f)
+- **Statut** : terminé (11/12/2026) — ouvert le 10/12/2026 (revue + QA du 085-f)
 - **Gravité** : mineure — **latente** (fichier retouché à la main seulement : l'appli n'écrit `segmentPosition` que sur le vélo ou la course ; aucun triathlon en production avant le 085-d4). À corriger **avant le 085-d4**.
 - **Lié à** : 085-f (`BackupCodec.hasConsistentSegments`), 085-d3 (`TriathlonScheduleModel.rowsOf`, `SCHEDULED_LEGS` = vélo, course)
 
