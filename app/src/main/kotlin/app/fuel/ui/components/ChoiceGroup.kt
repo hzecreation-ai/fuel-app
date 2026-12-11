@@ -5,7 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -92,6 +95,10 @@ object ChoiceGroupDefaults {
  * chaque option `selectable` de rôle `RadioButton`), donc `assertIsSelected` marche sur le libellé de l'option.
  *
  * Hauteur 48 dp (56 avec icône) ; coins extérieurs du groupe à 24 dp, intérieurs à 8, option choisie en pilule.
+ *
+ * [wide] (seulement en [ChoiceGroupLayout.Tiles]) : dernière option, en tuile pleine largeur de 64 dp sous les autres,
+ * avec un sous-titre [wideSubtitle] à droite (dessous s'il ne tient pas) ; même groupe connecté, elle prend les coins
+ * bas (« Triathlon » sous les 4 sports, ticket 085-d4, maquette 085-triathlon § 1.1).
  */
 @Composable
 fun <T> ChoiceGroup(
@@ -100,7 +107,9 @@ fun <T> ChoiceGroup(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     variant: ChoiceGroupVariant = ChoiceGroupVariant.Tonal,
-    layout: ChoiceGroupLayout = ChoiceGroupLayout.Wrap
+    layout: ChoiceGroupLayout = ChoiceGroupLayout.Wrap,
+    wide: ChoiceOption<T>? = null,
+    wideSubtitle: String? = null
 ) {
     val gap = Arrangement.spacedBy(FuelShapes.gapConnected)
     when (layout) {
@@ -134,15 +143,24 @@ fun <T> ChoiceGroup(
             }
         }
 
-        ChoiceGroupLayout.Tiles -> TileGrid(modifier = modifier.selectableGroup()) {
+        ChoiceGroupLayout.Tiles -> TileGrid(modifier = modifier.selectableGroup(), hasWide = wide != null) {
             options.forEachIndexed { index, option ->
                 ChoiceItem(
                     option = option,
                     selected = option.value == selected,
-                    shape = optionShape(index, options.size, option.value == selected),
+                    shape = optionShape(index, options.size, option.value == selected, openBottom = wide != null),
                     variant = variant,
                     onClick = { onSelect(option.value) },
                     tile = true
+                )
+            }
+            wide?.let { option ->
+                WideTile(
+                    option = option,
+                    subtitle = wideSubtitle,
+                    selected = option.value == selected,
+                    variant = variant,
+                    onClick = { onSelect(option.value) }
                 )
             }
         }
@@ -190,9 +208,11 @@ private fun WrappingRows(modifier: Modifier = Modifier, content: @Composable () 
  * le permet ([ChoiceGroupModel.tileColumns], rangées pleines) ; les tuiles d'une rangée ont la même hauteur.
  */
 @Composable
-private fun TileGrid(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Layout(content = content, modifier = modifier) { measurables, constraints ->
+private fun TileGrid(modifier: Modifier = Modifier, hasWide: Boolean = false, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { all, constraints ->
         val gap = FuelShapes.gapConnected.roundToPx()
+        // Tuile pleine largeur ([ChoiceGroup] `wide`) : dernière, hors du calcul des colonnes.
+        val measurables = if (hasWide) all.dropLast(1) else all
         val minimal = measurables.map { it.minIntrinsicWidth(Constraints.Infinity) }
         val available = if (constraints.hasBoundedWidth) {
             constraints.maxWidth
@@ -201,9 +221,14 @@ private fun TileGrid(modifier: Modifier = Modifier, content: @Composable () -> U
         }
         val columns = ChoiceGroupModel.tileColumns(minimal, available, gap)
         val widths = ChoiceGroupModel.tileWidths(columns, available, gap)
-        val placedRows = measurables.chunked(columns).map { row ->
+        val tileRows = measurables.chunked(columns).map { row ->
             val height = row.mapIndexed { i, item -> item.maxIntrinsicHeight(widths[i]) }.max()
             row.mapIndexed { i, item -> item.measure(Constraints.fixed(widths[i], height)) }
+        }
+        val placedRows = if (hasWide) {
+            tileRows + listOf(listOf(all.last().measure(Constraints(minWidth = available, maxWidth = available))))
+        } else {
+            tileRows
         }
         val totalHeight =
             placedRows.sumOf { row -> row.maxOf { it.height } } + gap * (placedRows.size - 1).coerceAtLeast(0)
@@ -221,14 +246,86 @@ private fun TileGrid(modifier: Modifier = Modifier, content: @Composable () -> U
     }
 }
 
-/** Option choisie en pilule ; sinon extrémités du groupe arrondies, coins intérieurs serrés. */
-private fun optionShape(index: Int, count: Int, isSelected: Boolean): Shape {
+/**
+ * Option choisie en pilule ; sinon extrémités du groupe arrondies, coins intérieurs serrés. [openBottom] : une tuile
+ * pleine largeur suit et prend les coins bas du groupe.
+ */
+private fun optionShape(index: Int, count: Int, isSelected: Boolean, openBottom: Boolean = false): Shape {
     if (isSelected) return FuelShapes.outer
     val outer = FuelShapes.radiusOuter
     val inner = FuelShapes.radiusInner
     val start = if (index == 0) outer else inner
     val end = if (index == count - 1) outer else inner
-    return RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end)
+    return RoundedCornerShape(
+        topStart = start,
+        bottomStart = if (openBottom) inner else start,
+        topEnd = end,
+        bottomEnd = if (openBottom) inner else end
+    )
+}
+
+/** Hauteur de la tuile pleine largeur (maquette 085-triathlon § 1.1 : 328 × 64 dp). */
+private val WideTileHeight = FuelDimens.fabHeight
+
+/**
+ * Tuile pleine largeur d'un groupe de tuiles : icône et libellé à gauche, sous-titre secondaire à droite, ou dessous
+ * en grande police (aucun mot coupé). Même sémantique de bouton radio que les autres options.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> WideTile(
+    option: ChoiceOption<T>,
+    subtitle: String?,
+    selected: Boolean,
+    variant: ChoiceGroupVariant,
+    onClick: () -> Unit
+) {
+    val palette = LocalFuelPalette.current
+    val active = selected && option.enabled
+    val (container: Color, content: Color) = when {
+        !active -> palette.surfaceContainer to palette.onSurface
+        variant == ChoiceGroupVariant.Prominent -> palette.primary to palette.onPrimary
+        else -> palette.primaryContainer to palette.onContainerAccent
+    }
+    // Sous-titre secondaire au repos ; encre sur le citron une fois choisie (contraste AA).
+    val secondary = if (active) content else palette.onSurfaceVariant
+    val outer = FuelShapes.radiusOuter
+    val inner = FuelShapes.radiusInner
+    val shape = if (selected) {
+        FuelShapes.outer
+    } else {
+        RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = WideTileHeight)
+            .clip(shape)
+            .background(container)
+            .selectable(selected = selected, enabled = option.enabled, role = Role.RadioButton, onClick = onClick)
+            .then(option.description?.let { Modifier.semantics { contentDescription = it } } ?: Modifier)
+            .alpha(if (option.enabled) 1f else DISABLED_CONTENT_ALPHA)
+            .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.gridUnit * 2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit * 3)
+    ) {
+        option.icon?.let {
+            Icon(
+                painterResource(it),
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(FuelDimens.icon)
+            )
+        }
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(option.label, style = MaterialTheme.typography.labelLarge, color = content)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = secondary) }
+        }
+    }
 }
 
 @Composable

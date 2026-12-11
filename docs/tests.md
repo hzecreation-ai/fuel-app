@@ -5156,3 +5156,17 @@ Ligne `if (position !in fueledPositions) return false` neutralisée dans `hasCon
 
 ### 145.3 Résultats
 Suite complète JDK 21 verte : app 2 726 (201 ignorés), data 241 (1 ignoré, sans `@Ignore` : hypothèse non remplie), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+## 146. Triathlon visible : tuile pleine largeur du groupe Sport (085-d4) — réalisation
+
+### 146.1 Tests
+- `app` — `TriathlonScreensTest` (Compose, Robolectric) : 4 tuiles du groupe Sport inchangées et actives, tuile « Triathlon » pleine largeur (≥ 64 dp, sous les sports, sous-titre « Natation, vélo, course », non choisie) qui appelle l'entrée du triathlon ; triathlon en cours ⇒ tuile choisie, sport simple désélectionné, pas de lieu de nage ; à 200 % sur 360 dp : sports sur 2 rangées, « Triathlon » en 3e, sous-titre sous le titre ; modification d'une séance simple ⇒ tuile « Triathlon » désactivée + « Pour faire un triathlon, crée une nouvelle séance. » ; modification d'un triathlon ⇒ 4 sports désactivés + « Pour passer d'un triathlon à une séance simple, crée une nouvelle séance. ». Tests du 085-d1 adaptés (« Natation », « Vélo », « Course à pied » sont aussi des tuiles : le titre de segment est le dernier nœud).
+- `app` — `TriathlonSessionViewModelTest` : revenir sur « Triathlon » dans la même saisie restitue format, durées, distances, transitions et intensités (saisie marquée modifiée) ; la saisie mise de côté survit à la mort du processus ; après passage en séance simple, aucun résultat de triathlon affiché ni enregistrable (étape saisie, « Enregistrer » sans effet), et le retour exige un nouveau calcul.
+- `app` — `TriathlonVisibleJourneyTest` (appli réelle, `RealAppRule`) : « + » → tuile « Triathlon » → format M → Calculer → résultat → Enregistrer (séance `MULTISPORT` en base) → Composer le ravito → Proposer un plan → Enregistrer le plan → Horaires des prises.
+- `StringsBrandNamesTest` inchangé, vert (aucun « Ironman » ni « 70.3 » dans les textes).
+
+### 146.2 Contre-épreuve
+Restitution neutralisée dans `TriathlonController.enter` (`TriathlonUi(form = TriathlonForm(), …)`) ⇒ 3 tests de `TriathlonSessionViewModelTest` rouges ; annulée.
+
+### 146.3 Résultats
+Suite complète JDK 21 verte : app 2 734 (201 ignorés), data 241 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.

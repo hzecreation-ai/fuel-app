@@ -222,6 +222,7 @@ fun NewSessionRoute(
             // Ticket 023, CA6 : séance enregistrée ⇒ « Supprimer la séance » (avec confirmation).
             onDelete = viewModel::requestDelete.takeIf { state.savedSessionId != null && !state.saving },
             triathlonActions = TriathlonActions(
+                onSelect = { viewModel.selectTriathlon() },
                 onFormat = viewModel::chooseTriathlonFormat,
                 onToggle = viewModel::toggleTriathlonLeg,
                 onLeg = viewModel::editTriathlonLeg,
@@ -407,8 +408,9 @@ private fun FormFields(
         IntervalsFormSection(state.intervals, state.profile, intervalsActions, enabled)
     }
 
+    // Ticket 085-d4 : le groupe Sport porte la tuile « Triathlon » ; le format suit pour un triathlon.
+    SportSection(state, form, enabled, onEdit, onSport, triathlonActions.onSelect)
     if (tri != null) TriathlonFormatSection(tri, enabled, triathlonActions)
-    if (tri == null) SportSection(form, enabled, onEdit, onSport)
 
     SectionHeader(stringResource(R.string.session_start))
     val date = form.startDate
@@ -567,28 +569,66 @@ private fun FormFields(
     }
 }
 
-/** Sport et lieu de nage d'une séance simple (inchangés ; absents pour un triathlon, ticket 085-d1). */
+/** Choix du groupe Sport : un sport simple, ou la tuile « Triathlon » (ticket 085-d4). */
+private sealed interface SportTile {
+    data class Single(val sport: Sport) : SportTile
+
+    data object Triathlon : SportTile
+}
+
+/**
+ * Sport (4 tuiles inchangées, puis « Triathlon » en pleine largeur, ticket 085-d4, maquette 085-triathlon § 1.1) et lieu
+ * de nage d'une séance simple. On ne passe jamais d'une forme à l'autre en modification ni une fois la séance
+ * enregistrée (mêmes règles que [TriathlonController.enter] et [TriathlonController.leave]) : les tuiles de l'autre
+ * forme sont désactivées, avec une aide sous le groupe.
+ */
 @Composable
 private fun SportSection(
+    state: NewSessionUiState,
     form: SessionForm,
     enabled: Boolean,
     onEdit: ((SessionForm) -> SessionForm) -> Unit,
-    onSport: (Sport) -> Unit
+    onSport: (Sport) -> Unit,
+    onTriathlon: () -> Unit
 ) {
+    val tri = state.triathlon
+    val lockedToTriathlon = tri != null && (state.edit.editing || tri.savedRecord != null)
+    val lockedToSingle = tri == null && (state.edit.editing || state.savedRecord != null)
     SectionHeader(stringResource(R.string.session_sport))
     ChoiceGroup(
         options = SPORTS.map { sport ->
-            ChoiceOption(sport, stringResource(sport.labelRes()), icon = sport.iconRes(), enabled = enabled)
+            ChoiceOption<SportTile>(
+                SportTile.Single(sport),
+                stringResource(sport.labelRes()),
+                icon = sport.iconRes(),
+                enabled = enabled && !lockedToTriathlon
+            )
         },
-        selected = form.sport,
-        onSelect = onSport,
+        selected = if (tri != null) SportTile.Triathlon else SportTile.Single(form.sport),
+        onSelect = { tile ->
+            when (tile) {
+                is SportTile.Single -> onSport(tile.sport)
+                SportTile.Triathlon -> onTriathlon()
+            }
+        },
         variant = ChoiceGroupVariant.Prominent,
         // Maquette 084-a § 1 : 4 tuiles sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %.
-        layout = ChoiceGroupLayout.Tiles
+        layout = ChoiceGroupLayout.Tiles,
+        wide = ChoiceOption(
+            SportTile.Triathlon,
+            stringResource(R.string.sport_triathlon),
+            icon = R.drawable.ic_sport_triathlon,
+            enabled = enabled && !lockedToSingle
+        ),
+        wideSubtitle = stringResource(R.string.session_triathlon_subtitle)
     )
+    when {
+        lockedToTriathlon -> HelpText(stringResource(R.string.session_triathlon_locked_to_single))
+        lockedToSingle -> HelpText(stringResource(R.string.session_triathlon_locked_to_multi))
+    }
 
-    // Sport d'eau (ticket 084-e) : lieu de nage et ravitaillement prévu.
-    WaterVenueSection(form, enabled, onEdit)
+    // Sport d'eau (ticket 084-e) : lieu de nage et ravitaillement prévu ; aucun pour un triathlon.
+    if (tri == null) WaterVenueSection(form, enabled, onEdit)
 }
 
 /** Durée, parcours et intensité d'une séance simple (inchangés ; un triathlon a ses segments, ticket 085-d1). */

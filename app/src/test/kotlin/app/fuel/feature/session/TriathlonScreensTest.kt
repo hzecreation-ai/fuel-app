@@ -1,20 +1,26 @@
 package app.fuel.feature.session
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
@@ -40,6 +46,7 @@ import app.fuel.engine.WarningCode
 import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.engine.session.SessionEngine
 import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.sessionSportLabel
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
@@ -108,14 +115,80 @@ class TriathlonScreensTest {
     }
 
     @Test
-    fun `a single session form has no Triathlon tile (085-d4)`() {
-        showForm(state(null))
-        composeRule.onNodeWithText(text(R.string.sport_cycling)).assertIsDisplayed()
-        composeRule.onAllNodesWithText(text(R.string.sport_triathlon)).assertCountEquals(0)
+    fun `085-d4 - the sport group keeps its 4 tiles and gets a full width Triathlon tile`() {
+        var entered = 0
+        showForm(state(null), TriathlonActions(onSelect = { entered++ }))
+        listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL, Sport.SWIMMING).forEach { sport ->
+            composeRule.onNodeWithText(text(sport.labelRes())).assertIsEnabled()
+        }
+        composeRule.onNodeWithText(text(R.string.sport_cycling)).assertIsSelected()
+        val tile = composeRule.onNode(hasText(text(R.string.sport_triathlon)))
+        tile.performScrollTo().assertIsNotSelected().assertIsEnabled().assertHeightIsAtLeast(64.dp)
+        // Pleine largeur : au moins la largeur des 4 tuiles réunies.
+        val cycling = composeRule.onNodeWithText(text(R.string.sport_cycling)).fetchSemanticsNode().boundsInRoot
+        val swimming = composeRule.onNodeWithText(text(R.string.sport_swimming)).fetchSemanticsNode().boundsInRoot
+        val wide = tile.fetchSemanticsNode().boundsInRoot
+        assertTrue("$wide", wide.width >= swimming.right - cycling.left - 1f)
+        assertTrue("sous les sports", wide.top >= cycling.bottom)
+        composeRule.onNode(hasText(text(R.string.session_triathlon_subtitle))).assertIsDisplayed()
+        // Aucune aide de verrou pour une nouvelle séance.
+        composeRule.onAllNodesWithText(text(R.string.session_triathlon_locked_to_multi)).assertCountEquals(0)
+        tile.performClick()
+        assertEquals(1, entered)
     }
 
     @Test
-    fun `no format at opening - formats S M L XXL Libre, help, no chain, no sport group`() {
+    fun `085-d4 - a triathlon selects its tile, not the sport, and has no water venue`() {
+        showForm(state(TriathlonUi()))
+        composeRule.onNode(hasText(text(R.string.sport_triathlon))).assertIsSelected()
+        composeRule.onNodeWithText(text(R.string.sport_cycling)).assertIsNotSelected().assertIsEnabled()
+        composeRule.onAllNodesWithText(text(R.string.session_triathlon_locked_to_single)).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `085-d4 - at 200 percent on 360 dp - sports on 2 rows, Triathlon on a 3rd, subtitle under its title`() {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                FuelTheme {
+                    SessionFormContent(state = state(null), onEdit = {}, onSport = {}, onCalculate = {}, onBack = {})
+                }
+            }
+        }
+        fun bounds(label: String) = composeRule.onNodeWithText(
+            label,
+            useUnmergedTree = true
+        ).performScrollTo().fetchSemanticsNode().boundsInRoot
+        val cycling = bounds(text(R.string.sport_cycling))
+        val trail = bounds(text(R.string.sport_trail))
+        val title = bounds(text(R.string.sport_triathlon))
+        val subtitle = bounds(text(R.string.session_triathlon_subtitle))
+        assertTrue("sports sur 2 rangées", trail.top >= cycling.bottom)
+        assertTrue("Triathlon en 3e rangée", title.top >= trail.bottom)
+        assertTrue("sous-titre sous « Triathlon »", subtitle.top >= title.bottom)
+    }
+
+    @Test
+    fun `085-d4 - editing a single session disables the Triathlon tile with its help`() {
+        showForm(state(null).copy(edit = SessionEditUi(sessionId = 7)))
+        composeRule.onNode(hasText(text(R.string.sport_triathlon))).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.sport_running)).assertIsEnabled()
+        composeRule.onNodeWithText(text(R.string.session_triathlon_locked_to_multi)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `085-d4 - editing a triathlon disables the sport tiles with its help`() {
+        showForm(state(TriathlonUi(form = m())).copy(edit = SessionEditUi(sessionId = 7)))
+        listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL, Sport.SWIMMING).forEach { sport ->
+            composeRule.onAllNodes(hasText(text(sport.labelRes())) and isSelectable())[0].assertIsNotEnabled()
+        }
+        composeRule.onNode(hasText(text(R.string.sport_triathlon))).assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithText(text(R.string.session_triathlon_locked_to_single)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `no format at opening - formats S M L XXL Libre, help, no chain, Triathlon tile selected`() {
         showForm(state(TriathlonUi()))
         listOf(
             R.string.session_tri_format_s,
@@ -128,7 +201,7 @@ class TriathlonScreensTest {
         }
         composeRule.onNodeWithText(text(R.string.session_tri_format_none_help)).assertIsDisplayed()
         composeRule.onAllNodesWithText(text(R.string.session_tri_chain)).assertCountEquals(0)
-        composeRule.onAllNodesWithText(text(R.string.sport_cycling)).assertCountEquals(0)
+        composeRule.onNode(hasText(text(R.string.sport_triathlon))).assertIsSelected()
     }
 
     @Test
@@ -153,10 +226,11 @@ class TriathlonScreensTest {
             R.string.session_tri_run
         ).map { text(it) }
         val tops = titles.map { title ->
-            composeRule.onNodeWithText(
+            // Le dernier : « Natation », « Vélo », « Course à pied » sont aussi des tuiles du groupe Sport (085-d4).
+            composeRule.onAllNodesWithText(
                 title,
                 useUnmergedTree = true
-            ).performScrollTo().fetchSemanticsNode().boundsInRoot.top
+            ).onLast().performScrollTo().fetchSemanticsNode().boundsInRoot.top
         }
         assertEquals(tops.sorted(), tops)
         composeRule.onNodeWithText("${d(32)} · 1,5 km · Compétition", useUnmergedTree = true).assertExists()

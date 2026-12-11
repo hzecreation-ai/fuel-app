@@ -21,6 +21,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.EditUnavailable
 import app.fuel.domain.MultisportDetailsSnapshot
 import app.fuel.domain.SessionField
+import app.fuel.domain.TriathlonLegForm
 import app.fuel.domain.TriathlonPreset
 import app.fuel.domain.storedMultisportRequestOrNull
 import app.fuel.engine.IntensityLevel
@@ -35,6 +36,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -282,6 +284,58 @@ class TriathlonSessionViewModelTest {
         vm.selectSport(Sport.RUNNING)
         assertNull(vm.state.value.triathlon)
         assertEquals(Sport.RUNNING, vm.state.value.form!!.sport)
+    }
+
+    @Test
+    fun `085-d4 - back on Triathlon in the same input restores what was entered`() {
+        val vm = viewModel()
+        vm.selectTriathlon()
+        vm.chooseTriathlonFormat(TriathlonPreset.HALF)
+        vm.setTriathlonTransition(MultisportLeg.T2, 6)
+        val entered = vm.state.value.triathlon!!.form
+        vm.selectSport(Sport.RUNNING)
+        assertNull(vm.state.value.triathlon)
+
+        assertTrue(vm.selectTriathlon())
+        val back = vm.state.value.triathlon!!
+        assertEquals(entered.copy(expanded = null), back.form)
+        assertEquals(6, back.form.legs.t2Minutes)
+        assertTrue("saisie restituée = modifiée (quitter l'écran la protège)", back.changed)
+        val form = vm.state.value.form!!
+        assertEquals(
+            TriathlonLegForm.ofMinutes(back.form.legs.totalMinutes),
+            form.durationHoursText to form.durationMinutesText
+        )
+    }
+
+    @Test
+    fun `085-d4 - the parked triathlon survives process death`() {
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.selectTriathlon()
+        vm.chooseTriathlonFormat(TriathlonPreset.SPRINT)
+        vm.selectSport(Sport.TRAIL)
+        val restored = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) }))
+        assertNull(restored.state.value.triathlon)
+        assertTrue(restored.selectTriathlon())
+        assertEquals(TriathlonPreset.SPRINT, restored.state.value.triathlon!!.form.preset)
+    }
+
+    @Test
+    fun `085-d4 - no triathlon result stays shown nor savable after switching to a single session`() {
+        val vm = calculatedM()
+        assertTrue(vm.state.value.triathlon!!.calculation != null)
+        vm.selectSport(Sport.RUNNING)
+        val state = vm.state.value
+        assertNull(state.triathlon)
+        assertNull(state.calculation)
+        assertEquals(SessionStep.FORM, state.step)
+        vm.save()
+        assertEquals(emptyList<Any>(), runBlocking { sessions.sessions().first() })
+        // Revenir sur « Triathlon » restitue la saisie, pas le résultat : il faut recalculer.
+        assertTrue(vm.selectTriathlon())
+        assertNull(vm.state.value.triathlon!!.calculation)
+        assertEquals(TriathlonPreset.STANDARD, vm.state.value.triathlon!!.form.preset)
     }
 
     @Test
