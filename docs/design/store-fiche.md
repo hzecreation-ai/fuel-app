@@ -2,13 +2,15 @@
 
 > designer-ux, 08/12/2026, ticket 021. **À valider par le porteur** (et relecture métier conseillée par le PO pour la partie santé). Textes originaux, au tutoiement, sans reprise d'une autre appli. Vérifiés contre `docs/besoins.md`, `docs/architecture.md` et les textes de l'appli (`strings_onboarding.xml`, `strings_method.xml`).
 >
-> **Mise à jour du 09/12/2026 (natation)** : la natation est fusionnée dans l'appli (PR #161) ; elle est ajoutée à la fiche (décision du porteur du 09/12/2026). Vérifiée contre les fiches `084-h`, `084-j`, `119`, la maquette `084-natation.md` et les chaînes `strings_swimming_session.xml`, `strings_result_swimming.xml`. Le triathlon n'est pas livré : il n'est cité nulle part.
+> **Mise à jour du 09/12/2026 (natation)** : la natation est fusionnée dans l'appli (PR #161) ; elle est ajoutée à la fiche (décision du porteur du 09/12/2026). Vérifiée contre les fiches `084-h`, `084-j`, `119`, la maquette `084-natation.md` et les chaînes `strings_swimming_session.xml`, `strings_result_swimming.xml`. ~~Le triathlon n'est pas livré : il n'est cité nulle part.~~ (levé le 11/12/2026, voir ci-dessous)
+>
+> **Mise à jour du 11/12/2026 (triathlon, ticket 125)** : le triathlon est livré dans `develop` (085-a à 085-f, 123, 124, BUG-214), séance en cours comprise (085-e). La 1re ligne de la description longue le cite et un paragraphe « TRIATHLON » est ajouté entre « NATATION » et « INTERVALS.ICU, SI TU VEUX ». Vérifié contre les fiches 085-c, 085-d1, 085-e, 123, 124 et les chaînes `strings_triathlon.xml`, `strings_live_triathlon.xml`. Aucun chiffre de dose. Titre et description courte inchangés.
 >
 > Visuels : `store-icone.svg` (512 × 512), `store-banniere.svg` (1024 × 500), `store-cadre-capture.svg` (1080 × 1920) et `store-captures.md`. Rendus PNG dans `docs/design/rendus/`. Contrôle de l'icône aux petites tailles : `store-icone-tailles.svg`.
 
 ## 1. Titre (≤ 30 caractères)
 
-**Retenu par le porteur (09/12/2026) : « Kerozen : ravito d’endurance »** (28 caractères).
+**Retenu par le porteur (09/12/2026) : « Kerozen : ravito d’endurance »** (28 caractères). **Gardé tel quel avec le triathlon, 11/12/2026** : il ne nomme aucun sport.
 
 Il couvre les quatre sports (vélo, course à pied, trail, natation) sans en nommer un seul, et « ravito » est le mot que cherchent les sportifs francophones. Propositions écartées, pour mémoire : « Kerozen : ravito vélo, course » (29), « Kerozen – ravito vélo, trail » (28), qui oubliaient déjà un sport et en oublieraient deux avec la natation.
 
@@ -17,16 +19,16 @@ Il couvre les quatre sports (vélo, course à pied, trail, natation) sans en nom
 ```
 Glucides, eau, sodium : ton plan de ravito et des rappels pendant l’effort.
 ```
-**75 caractères**, espaces compris. **Gardée telle quelle avec la natation** (09/12/2026).
+**75 caractères**, espaces compris. **Gardée telle quelle avec la natation** (09/12/2026). **Gardée telle quelle avec le triathlon, 11/12/2026** : elle ne cite aucun sport et reste vraie (plan de ravito, rappels pendant le vélo et la course d'un triathlon).
 
 Pourquoi ne pas y ajouter la natation : nommer les quatre sports coûte 32 caractères (« Vélo, course, trail, natation : »), ce qui oblige à retirer soit les nutriments (glucides, eau, sodium : les mots cherchés), soit les rappels (le bénéfice pendant l'effort). Exemple testé : « Vélo, course, trail, natation : ton plan de ravito, glucides, eau et sodium. » (76) — tient, mais se lit comme une liste de mots-clés et perd les rappels. Le texte actuel ne cite aucun sport, il reste donc vrai pour la natation (plan de ravito, glucides, eau, sodium) ; le titre dit « endurance » et la 1re phrase de la description longue nomme la natation. Les rappels n'existent pas en natation, mais la phrase ne le prétend pas, et la description longue le dit (« Aucun rappel pendant la nage »).
 
 ## 3. Description longue (≤ 4 000 caractères)
 
-**3 376 caractères** (recompté par script le 09/12/2026), espaces et sauts de ligne compris (38 sauts de ligne). Compté ligne par ligne ; la marge (618) couvre une petite erreur de compte. Version du 09/12/2026 avec la natation (avant : 2 766). Le texte est en texte brut (la Play Console n'interprète pas le Markdown) ; les titres en capitales servent d'intertitres. Dans « « Pris » et « Sauté » », utiliser de préférence des espaces insécables autour des mots entre guillemets (même nombre de caractères).
+**3 966 caractères** (recompté par script le 11/12/2026, ticket 125), espaces et sauts de ligne compris (44 sauts de ligne) ; plafond 4 000, marge 34. Version du 11/12/2026 avec le triathlon (avant : 3 376 avec la natation, 2 766 sans). Le texte est en texte brut (la Play Console n'interprète pas le Markdown) ; les titres en capitales servent d'intertitres. Dans « « Pris » et « Sauté » », utiliser de préférence des espaces insécables autour des mots entre guillemets (même nombre de caractères).
 
 ```
-Kerozen calcule ce que tu dois prendre pendant tes sorties de vélo, de course à pied et de trail : glucides, eau et sodium, heure par heure. Il compose ton ravito avec tes propres produits, cale les horaires des prises et te les rappelle pendant l’effort. Il prépare aussi tes séances de natation, en piscine ou en eau libre.
+Kerozen calcule ce que tu dois prendre pendant tes sorties de vélo, de course à pied et de trail : glucides, eau et sodium, heure par heure. Il compose ton ravito avec tes propres produits, cale les horaires des prises et te les rappelle pendant l’effort. Il prépare aussi tes séances de natation, en piscine ou en eau libre, et tes triathlons.
 
 PRÉPARER AU CALME
 • Indique ton sport, la durée et l’intensité de ta séance : Kerozen estime tes besoins par heure et pour toute la sortie.
@@ -52,6 +54,12 @@ NATATION
 • Seule l’eau compte dans le calcul (température, combinaison), pas la météo de l’air.
 • Aucun rappel pendant la nage : l’écran de la séance montre l’heure du prochain arrêt et quoi tendre.
 
+TRIATHLON
+• Choisis un format (S, M, L, XXL) ou saisis librement chaque segment.
+• Rien n’est prévu en nageant ni dans les transitions : les glucides de la nage sont reportés sur le vélo, sans dépasser son plafond.
+• Une seule limite de perte d’eau pour tout le triathlon, pas une par segment. Si elle risque d’être dépassée, Kerozen te prévient : bois selon ta soif, sans te forcer.
+• Pendant la séance, un appui par sport (« Je pars à vélo », « Je pars courir ») : Kerozen te rappelle les prises du vélo et de la course, jamais pendant la natation ni les transitions.
+
 INTERVALS.ICU, SI TU VEUX
 Si tu planifies tes séances sur Intervals.icu, connecte ton compte (facultatif) : Kerozen lit tes séances prévues, natation comprise, et pré-remplit sport, date, durée et intensité. L’appli fonctionne très bien sans.
 
@@ -67,7 +75,9 @@ Les quantités proposées sont des estimations générales, calculées à partir
 Kerozen n’est pas affilié à Intervals.icu. Données météo : Open-Meteo.com.
 ```
 
-Détail du compte (caractères par ligne, lignes vides à 0) : 327, 0, 17, 121, 96, 142, 71, 77, 0, 16, 79, 69, 70, 124, 0, 15, 52, 84, 76, 0, 8, 145, 179, 86, 102, 0, 25, 218, 0, 37, 42, 174, 150, 72, 0, 8, 588, 0, 74 = 3 344, plus 38 sauts de ligne = **3 382**. Changements du 09/12/2026 : 1re ligne + 70 (phrase « Il prépare aussi tes séances de natation… »), paragraphe « NATATION » + 520 caractères et 6 lignes (ligne vide comprise), ligne Intervals.icu + 20 (« , natation comprise, »). À recontrôler par le compteur de la Play Console au moment de coller.
+**Compte du 11/12/2026 (script, ticket 125)** : points de code Unicode du bloc ci-dessus, fins de ligne en LF, aucun espace insécable dans le dépôt. Caractères par ligne (lignes vides à 0) : 344, 0, 17, 121, 96, 142, 70, 77, 0, 16, 79, 69, 70, 125, 0, 15, 52, 83, 76, 0, 8, 145, 179, 86, 102, 0, 9, 70, 133, 168, 185, 0, 25, 216, 0, 37, 42, 174, 150, 72, 0, 8, 587, 0, 74 = 3 922, plus 44 sauts de ligne = **3 966**. Changements du 11/12/2026 : 1re ligne + 19 (« , et tes triathlons »), paragraphe « TRIATHLON » + 571 (9 + 70 + 133 + 168 + 185 = 565 caractères et 6 sauts de ligne, ligne vide comprise). La 4e puce n'est pas celle du ticket (« Pour l’instant, pas d’écran de séance en cours… », retirée : le 085-e est livré, décision du porteur du 11/12/2026) : elle décrit la séance en cours du triathlon. Titre 28 / 30, description courte 75 / 80 (même script). À recontrôler par le compteur de la Play Console au moment de coller ; si l'on ajoute des espaces insécables, le compte ne change pas.
+
+Ancien détail (09/12/2026, compté à la main, base de 3 382 alors que le script donnait 3 376) : 327, 0, 17, 121, 96, 142, 71, 77, 0, 16, 79, 69, 70, 124, 0, 15, 52, 84, 76, 0, 8, 145, 179, 86, 102, 0, 25, 218, 0, 37, 42, 174, 150, 72, 0, 8, 588, 0, 74 = 3 344, plus 38 sauts de ligne = **3 382**. Changements du 09/12/2026 : 1re ligne + 70 (phrase « Il prépare aussi tes séances de natation… »), paragraphe « NATATION » + 520 caractères et 6 lignes (ligne vide comprise), ligne Intervals.icu + 20 (« , natation comprise, »). À recontrôler par le compteur de la Play Console au moment de coller.
 
 Choix d'écriture du paragraphe « NATATION » (prudence, valeurs non encore relues par un diététicien du sport, CA20 du 084) :
 - **Aucun chiffre de la natation** dans la fiche (ni 60 g, ni 300 mL, ni 400 mL/h) : ce sont des valeurs [P] que la relecture peut changer ; « en quantité limitée » reste vrai quelles que soient les valeurs retenues. Seul « 1 h 30 » est cité (seuil de règle, pas une dose).
@@ -78,13 +88,17 @@ Choix d'écriture du paragraphe « NATATION » (prudence, valeurs non encore rel
 ### Vérification des affirmations (sources)
 | Affirmation | Vrai parce que |
 |---|---|
-| Vélo, course à pied, trail, natation (piscine ou eau libre) | catalogue `Sport` : `CYCLING`, `RUNNING`, `TRAIL`, `SWIMMING` (variantes `WaterVenue.POOL` / `OPEN_WATER`) ; natation visible partout depuis le 084-j (PR #161, `SPORTS = Sport.entries`). Triathlon (085) non livré : non cité |
+| Vélo, course à pied, trail, natation (piscine ou eau libre) | catalogue `Sport` : `CYCLING`, `RUNNING`, `TRAIL`, `SWIMMING` (variantes `WaterVenue.POOL` / `OPEN_WATER`) ; natation visible partout depuis le 084-j (PR #161, `SPORTS = Sport.entries`). Triathlon : séance `MULTISPORT` (085), voir les lignes « Triathlon » ci-dessous |
 | Natation : rien pendant en piscine ou en eau libre sans ravitaillement ; repères avant et après | 084-f : bloc « Rien à prendre » (`result_nothing_during_no_feed_possible`, `…_no_feed_support`), listes « Avant » (repas ou collation, verre d'eau, collation dès 1 h 15) et « Après » (boire selon sa soif, glucides, repas) |
 | Prises à l'arrêt en eau libre avec ravitaillement, au-delà de 1 h 30 | 084-e (aide « Prises à l'arrêt, seulement si la séance dépasse 1 h 30 »), `result_nothing_during_short_session`, `result_stops_title` / `result_stops_text` |
 | « en quantité limitée » par arrêt | ticket 119 (moteur v9) : au plus 60 g de glucides et 300 mL par arrêt (`result_stops_cap`), plus le plafond horaire de la natation (60 g/h, 90 g/h avec « intestin entraîné » au-delà de 2 h 30 ; 400 mL/h). Valeurs [P] **à relire par un diététicien avant publication** (CA20 du 084) : c'est pourquoi la fiche ne donne aucun chiffre |
 | Carte pour l'accompagnateur, heure et contenu de chaque arrêt | 084-g : « Carte accompagnateur » (`companion_*` : heure d'horloge, « après 1 h 00 », boisson, gels, glucides, total) |
 | Seule l'eau compte, pas la météo de l'air | 084-e : « Conditions de l'eau » (température facultative, combinaison), « Pas de météo de l'air en natation : seule l'eau compte dans le calcul. » |
 | Aucun rappel pendant la nage ; l'écran montre l'heure du prochain arrêt et quoi tendre | 084-g : séance en cours sans rappel (`live_silent_next` « Prochaine prise à », « Aucun rappel », « tendue par l'accompagnateur », « dans la combinaison ») ; aucune notification, aucun son (084-a § 5) |
+| Triathlon : formats S, M, L, XXL ou saisie libre de chaque segment | `strings_triathlon.xml` (`session_tri_format_*`), 085-d1 ; « Libre » = durée de chaque segment saisie, transitions préremplies |
+| Triathlon : rien pendant la nage ni les transitions ; glucides de la nage reportés sur le vélo, sans dépasser son plafond | 085-c (moteur), `result_tri_nothing_in_swim`, `result_tri_catch_up`, `result_tri_surplus_text` ; eau et sodium jamais reportés (`detail_tri_catch_up_water`) |
+| Triathlon : une seule limite de perte d’eau pour tout le triathlon ; avertissement « bois selon ta soif, sans te forcer » | tickets 123 (perte cumulée) et 124 (marge de 2 % partagée, moteur v12) ; `engine_warning_expected_loss_above_target_triathlon`. Valeur (2 %) non citée : relecture diététicien en cours |
+| Triathlon en séance : un appui par sport (« Je pars à vélo », « Je pars courir ») ; rappels des prises du vélo et de la course, jamais pendant la natation ni les transitions | 085-e (fusionné le 11/12/2026, PR #182) : `strings_live_triathlon.xml` (`live_tri_start_bike`, `live_tri_start_run`, `live_tri_quiet_swim`, `live_tri_quiet_transition`) ; `SessionCapabilities.canStart` vrai pour un triathlon ; rappels seulement pour les segments à `remindersDuringEffort` (vélo, course). Non dit, mais vrai : les transitions passent seules, un sport sans appui passe au suivant à + 50 % de sa durée prévue, rien les 10 premières et les 15 dernières minutes de la course |
 | Intervals.icu : « natation comprise » | 084-h : types `Swim` ⇒ piscine, `OpenWaterSwim` ⇒ eau libre sans ravitaillement, durée reprise. Testé sur une réponse construite : le type réel d'une séance planifiée reste à constater sur le compte du porteur (voir § 6, point 9) |
 | Météo automatique ou à la main ; position arrondie ~1 km, jamais conservée | architecture § 8.2, ticket 011, permission approximative seulement |
 | « Proposer un plan » à partir des favoris et du stock | `strings_method.xml` (`method_proposal_rules`), tickets 046, 049, 050 |
@@ -99,8 +113,8 @@ Choix d'écriture du paragraphe « NATATION » (prudence, valeurs non encore rel
 
 ## 4. Catégorie, tags, mots-clés
 - **Catégorie** : Santé et remise en forme (*Health & Fitness*). Type : application.
-- **Tags de la Play Console** (à choisir dans la liste de Google, 5 au plus) : cyclisme, course à pied, natation, nutrition, entraînement (selon ce que la liste propose ; « natation » remplace « suivi de la forme » si la limite de 5 est atteinte).
-- **Mots-clés** : le Play Store n'a pas de champ de mots-clés ; il indexe le titre et les descriptions. Mots déjà présents dans le texte : ravito, ravitaillement (à ajouter si on veut : voir § 6), glucides, eau, sodium, hydratation (absent : idem), vélo, course à pied, trail, natation, piscine, eau libre, endurance, gels, barres, boissons, rappels, horaires, météo, Intervals.icu. Ne jamais citer une autre appli ni une marque de nutrition.
+- **Tags de la Play Console** (à choisir dans la liste de Google, 5 au plus) : cyclisme, course à pied, natation, nutrition, entraînement (selon ce que la liste propose ; « natation » remplace « suivi de la forme » si la limite de 5 est atteinte). **11/12/2026** : si la liste de Google propose « triathlon », le préférer à « entraînement » (5 tags au plus).
+- **Mots-clés** : le Play Store n'a pas de champ de mots-clés ; il indexe le titre et les descriptions. Mots déjà présents dans le texte : ravito, ravitaillement (à ajouter si on veut : voir § 6), glucides, eau, sodium, hydratation (absent : idem), vélo, course à pied, trail, natation, piscine, eau libre, triathlon, endurance, gels, barres, boissons, rappels, horaires, météo, Intervals.icu. Ne jamais citer une autre appli ni une marque de nutrition.
 - **Classification du contenu** : aucun contenu sensible ; public cible **18 ans et plus** (l'avertissement de l'appli l'exige).
 - **Coordonnées** : adresse e-mail de contact et lien de la politique de confidentialité, fournis par le porteur.
 
@@ -127,6 +141,17 @@ Accroche de la bannière : « Ton ravito d’endurance, calculé et rappelé. »
 9. **Intervals.icu et natation** : « , natation comprise, » repose sur des tests avec une réponse construite ; le type réel d'une séance de natation planifiée n'a pas encore été vu sur un vrai compte (084-h, point ouvert 1). Si l'essai sur le compte du porteur échoue avant la publication, retirer « , natation comprise, » (− 20 caractères).
 10. **Relecture par un diététicien du sport** (CA20 du 084) avant publication : la fiche ne cite aucune valeur de la natation ; si la relecture change une **règle** (prises seulement au-delà de 1 h 30, rien en piscine, conseils avant / après), relire le paragraphe « NATATION ».
 11. **Captures** : la capture 8 est à refaire (4 tuiles, nouvelle accroche) et une capture de la natation (carte accompagnateur) est proposée à la place de la capture 7 « Produits » : voir `store-captures.md`.
+
+### Ajouts du 11/12/2026 (triathlon, ticket 125)
+12. **Politique de confidentialité inchangée** (source et site) : le triathlon enchaîne des sports déjà cités (« vélo, course à pied, trail, natation ») et n'ajoute aucune donnée.
+13. **Relecture du diététicien** : la fiche ne cite aucune valeur du triathlon ; si la relecture change une **règle** (report de la nage sur le vélo, marge de perte d'eau unique, rien pendant les transitions), relire le paragraphe « TRIATHLON » (fiche et site).
+14. **Marge de la description longue** : 34 caractères. Si un ajout est demandé (point 8 par exemple), retirer d'abord « , et tes triathlons » de la 1re ligne (− 19).
+15. **Capture 8** : remplacée par les horaires d'un triathlon (voir `store-captures.md`).
+
+## Réponses du porteur (11/12/2026)
+- Le 085-e (séance en cours du triathlon) est livré avant la 1.1.0 : la fiche décrit le triathlon suivi en séance (pas de puce « Pour l’instant, pas d’écran de séance en cours… »).
+- Capture 8 : les horaires d'un triathlon.
+- Barre d'état de la capture 8 : la capture brute est retouchée (barre des anciennes captures), pas de nouvelle prise en mode démo.
 
 ## Réponses du porteur (09/12/2026)
 - Titre : **« Kerozen : ravito d’endurance »** retenu.

@@ -1,6 +1,6 @@
 # Ticket 125 — Site Kerozen et fiche Play Store : ajouter le triathlon
 
-- **Statut** : À faire (après le 085-e, décision du porteur du 11/12/2026)
+- **Statut** : En revue (développeur, 11/12/2026) — revue + QA à faire ; capture 8 et rendus à montrer au porteur avant fusion
 - **Taille** : S
 - **Agents** : designer-ux (textes, choix et recadrage des captures : cette fiche), developpeur (site, fichiers de la fiche, images), qa (revue + QA)
 - **Dépendances** : 085-d4 (triathlon visible, fusionné), 123 et 124 (perte cumulée, marge d'eau partagée), BUG-214 ; 121 (site natation, modèle de ce ticket) ; 021 (fiche Play Store)
@@ -49,12 +49,12 @@ Pour garder les sources : copier `01-saisie-triathlon.png` et `04-horaires-triat
 ## Critères d'acceptation
 
 ### Site (`site/`)
-- [ ] **CA1 — Puce « Triathlon »** dans le héros, après « Natation », même classe `puce`. Icône : symbole `i-tri` ajouté au sprite, tracé repris de `ic_sport_triathlon.xml` (icône originale du projet), au trait de 2 px comme les autres :
+- [x] **CA1 — Puce « Triathlon »** dans le héros, après « Natation », même classe `puce`. Icône : symbole `i-tri` ajouté au sprite, tracé repris de `ic_sport_triathlon.xml` (icône originale du projet), au trait de 2 px comme les autres :
   ```html
   <symbol id="i-tri" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19.5Q3.75 17.7 5.5 19.5T9 19.5"/><circle cx="12" cy="12.5" r="3.6"/><path d="M16.5 7.5 21 3M16.8 3H21v4.2"/></g><circle cx="12" cy="12.5" r="1.1" fill="currentColor"/></symbol>
   ```
   Puce : `<li class="puce"><svg aria-hidden="true"><use href="#i-tri"/></svg>Triathlon</li>`. À 390 px, les 5 puces passent sur 2 lignes sans couper un mot.
-- [ ] **CA2 — Bloc « 5 ter. Triathlon »**, inséré juste après le bloc Natation (`#natation`) et avant « Tes produits, tes sports ». Classes `wrap apres` **sans** la classe `natation` : la capture est à droite sur ordinateur (Après à droite, Natation à gauche, Triathlon à droite), aucune règle CSS nouvelle. Texte exact :
+- [x] **CA2 — Bloc « 5 ter. Triathlon »**, inséré juste après le bloc Natation (`#natation`) et avant « Tes produits, tes sports ». Classes `wrap apres` **sans** la classe `natation` : la capture est à droite sur ordinateur (Après à droite, Natation à gauche, Triathlon à droite), aucune règle CSS nouvelle. Texte exact :
   ```html
   <!-- 5 ter. Triathlon (texte repris de la fiche Play Store, paragraphe TRIATHLON ; aucun chiffre de dose) -->
   <section class="wrap apres" id="triathlon" aria-labelledby="t-triathlon">
@@ -79,18 +79,18 @@ Pour garder les sources : copier `01-saisie-triathlon.png` et `04-horaires-triat
   </section>
   ```
   Image : `site/img/capture-triathlon-*` tirée de `04-horaires-triathlon.png` (recadrage ci-dessus).
-- [ ] **CA3 — Carte B** (« Tes produits, tes sports ») :
+- [x] **CA3 — Carte B** (« Tes produits, tes sports ») :
   - titre : `Vélo, course, trail, natation ou triathlon&nbsp;: à toi de jouer.`
   - texte : `Choisis ton sport principal au premier lancement, et ajoute les autres si tu en pratiques plusieurs. Le triathlon se choisit à chaque nouvelle séance.`
   - image : `site/img/capture-sports-*` tirée de `01-saisie-triathlon.png` (recadrage ci-dessus), mêmes `srcset` / `sizes="240px"` que l'actuelle ; `alt` : `Écran Nouvelle séance&nbsp;: choix entre vélo, course à pied, trail, natation et triathlon. Le triathlon est choisi, au format M, environ 2&nbsp;h&nbsp;45.`
   - les fichiers `site/img/capture-8-*` (premier lancement à 4 tuiles), qui ne servent plus, sont supprimés ; plus aucune référence à `capture-8` dans `site/`.
-- [ ] **CA4 — Descriptions** `meta name="description"` et `og:description` de `index.html`, et `meta name="description"` de `404.html` : remplacer la fin `pour vélo, course, trail et natation.` par `pour vélo, course, trail, natation et triathlon.` Texte complet : `Glucides, eau, sodium : ton plan de ravito et des rappels pendant l’effort. Appli Android gratuite, sans pub ni compte, pour vélo, course, trail, natation et triathlon.` (169 caractères ; la fin sera tronquée dans les résultats de recherche, accepté).
-- [ ] **CA5 — Aide** (`site/aide.html`, réponse « Les rappels n’arrivent pas, ou en retard ») : ajouter à la fin, après « …pendant la nage. » : ` Un triathlon, lui, se prépare mais ne se démarre pas pour l’instant&nbsp;: aucun rappel non plus.`
-- [ ] **CA6 — Mêmes règles que les 117 et 121** : HTML + CSS statiques, sans JavaScript, sans cookie, sans ressource tierce ; tutoiement ; couleurs existantes seulement (aucune paire nouvelle : contrastes AA déjà vérifiés) ; `alt` sur chaque image (CA2, CA3), décors en `aria-hidden` ; aucune cible tactile nouvelle (puce et bloc non cliquables) ; à 360 px, police doublée : aucun défilement horizontal, aucun mot coupé.
-- [ ] **CA7 — `docs/design/site-kerozen.md`** : la note du 11/12/2026 (déjà écrite par le designer en tête du document) reste ; table des `alt` (§ 7.2) mise à jour (capture sports, capture triathlon ; capture 8 retirée) ; ligne d'historique « 3 | date | developpeur | Ticket 125 : triathlon ajouté ».
+- [x] **CA4 — Descriptions** `meta name="description"` et `og:description` de `index.html`, et `meta name="description"` de `404.html` : remplacer la fin `pour vélo, course, trail et natation.` par `pour vélo, course, trail, natation et triathlon.` Texte complet : `Glucides, eau, sodium : ton plan de ravito et des rappels pendant l’effort. Appli Android gratuite, sans pub ni compte, pour vélo, course, trail, natation et triathlon.` (169 caractères ; la fin sera tronquée dans les résultats de recherche, accepté).
+- [x] ~~**CA5 — Aide** (`site/aide.html`, réponse « Les rappels n’arrivent pas, ou en retard ») : ajouter à la fin, après « …pendant la nage. » : ` Un triathlon, lui, se prépare mais ne se démarre pas pour l’instant&nbsp;: aucun rappel non plus.`~~ **Sans objet** (décision du porteur du 11/12/2026, point 1) : aucune phrase ajoutée à l'aide.
+- [x] **CA6 — Mêmes règles que les 117 et 121** : HTML + CSS statiques, sans JavaScript, sans cookie, sans ressource tierce ; tutoiement ; couleurs existantes seulement (aucune paire nouvelle : contrastes AA déjà vérifiés) ; `alt` sur chaque image (CA2, CA3), décors en `aria-hidden` ; aucune cible tactile nouvelle (puce et bloc non cliquables) ; à 360 px, police doublée : aucun défilement horizontal, aucun mot coupé.
+- [x] **CA7 — `docs/design/site-kerozen.md`** : la note du 11/12/2026 (déjà écrite par le designer en tête du document) reste ; table des `alt` (§ 7.2) mise à jour (capture sports, capture triathlon ; capture 8 retirée) ; ligne d'historique « 3 | date | developpeur | Ticket 125 : triathlon ajouté ».
 
 ### Fiche Play Store (`docs/design/`)
-- [ ] **CA8 — `store-fiche.md`, description longue** :
+- [x] **CA8 — `store-fiche.md`, description longue** :
   - 1re ligne : remplacer `Il prépare aussi tes séances de natation, en piscine ou en eau libre.` par `Il prépare aussi tes séances de natation, en piscine ou en eau libre, et tes triathlons.` (+ 19 caractères) ;
   - nouveau paragraphe, **entre « NATATION » et « INTERVALS.ICU, SI TU VEUX »**, précédé d'une ligne vide (texte brut, puces « • » comme les autres) :
     ```
@@ -112,17 +112,17 @@ Pour garder les sources : copier `01-saisie-triathlon.png` et `04-horaires-triat
     | Une seule limite de perte d’eau pour tout le triathlon ; avertissement « bois selon ta soif, sans te forcer » | tickets 123 (perte cumulée) et 124 (marge de 2 % partagée, moteur v12) ; `engine_warning_expected_loss_above_target_triathlon`. Valeur (2 %) non citée : relecture diététicien en cours |
     | Pas de séance en cours ni de rappels pour un triathlon | 085-e « À faire » ; `SessionCapabilities.canStart` faux pour une séance `MULTISPORT`. **À retirer de la fiche et du site quand le 085-e sera livré** |
   - § 4 (tags) : ajouter « si la liste de Google propose « triathlon », le préférer à « entraînement » (5 tags au plus) ».
-- [ ] **CA9 — Politique de confidentialité inchangée** (source et site) : le triathlon enchaîne des sports déjà cités (« vélo, course à pied, trail, natation ») et n'ajoute aucune donnée. Le noter en une ligne dans `store-fiche.md` § 6.
-- [ ] **CA10 — `store-captures.md`** :
+- [x] **CA9 — Politique de confidentialité inchangée** (source et site) : le triathlon enchaîne des sports déjà cités (« vélo, course à pied, trail, natation ») et n'ajoute aucune donnée. Le noter en une ligne dans `store-fiche.md` § 6.
+- [x] **CA10 — `store-captures.md`** :
   - en-tête : note « Mise à jour du 11/12/2026 (triathlon, ticket 125) : capture 8 remplacée par les horaires d'un triathlon. Captures 1 à 7 inchangées. »
   - ligne 8 du tableau remplacée par : **8 (facultatif) — nouvelle, 11/12 · Triathlon : horaires des prises** · État : triathlon M saisi à la main, « Triathlon M », départ 17:15, ravito du vélo composé, horaires laissés par défaut (vélo toutes les 20 min), vue « Frise », sans prise sélectionnée ; en haut « 4 prises sur 2 h 45 », sections « Natation · rien pendant », « T1 · rien pendant », « Vélo · toutes les 20 min » visibles sans défiler · Accroche : **« Ton triathlon, » / « segment par segment. »** (14 et 20 caractères, ≤ 26) · Thème : sombre ;
   - paragraphe sur l'ancienne capture 8 : « Ancienne capture 8 (premier lancement, 4 tuiles, accroche « Ton sport, à terre / comme dans l’eau. ») : **retirée** le 11/12/2026. Les cinq choix restent visibles sur le site (carte B) et la description longue nomme chaque sport. » ;
   - critère 8 remplacé par : « Capture 8 : écran Horaires d'un triathlon, sections Natation et T1 « rien pendant » et Vélo visibles, aucun avertissement à l'écran, aucun chiffre retouché. » ;
   - contrôle des accroches : la plus longue ligne reste « même en plein effort. » (21).
-- [ ] **CA11 — Fichier de la capture 8** : `docs/design/store-captures/kerozen-capture-8.png` refait à partir de `04-horaires-triathlon.png` (ou de sa version en mode démo si le porteur la fournit) dans le gabarit `store-cadre-capture.svg` : 1080 × 1920, PNG 24 bits sans transparence, capture entière 648 × 1404 centrée, bandeau 2 lignes (citron « Ton triathlon, », blanc « segment par segment. »). Rendu regardé.
+- [x] **CA11 — Fichier de la capture 8** : `docs/design/store-captures/kerozen-capture-8.png` refait à partir de `04-horaires-triathlon.png` (ou de sa version en mode démo si le porteur la fournit) dans le gabarit `store-cadre-capture.svg` : 1080 × 1920, PNG 24 bits sans transparence, capture entière 648 × 1404 centrée, bandeau 2 lignes (citron « Ton triathlon, », blanc « segment par segment. »). Rendu regardé.
 
 ### Clôture
-- [ ] **CA12 — Revue + QA verte** : rendus du site avant / après joints (390 et 1280 px : héros avec les puces, blocs Natation et Triathlon, cartes), sous `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` ; texte du bloc Triathlon comparé par script au paragraphe TRIATHLON de `store-fiche.md` (identique, espaces insécables mis à part) ; recherche de chiffres de dose dans les textes ajoutés (`g`, `mL`, `mg`, `%`) : aucun ; recherche de `Ironman`, `70.3`, `Half` dans `site/` et `store-*.md` : aucun.
+- [ ] **CA12 (rendus et contrôles faits par le développeur, revue + QA à faire) — Revue + QA verte** : rendus du site avant / après joints (390 et 1280 px : héros avec les puces, blocs Natation et Triathlon, cartes), sous `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` ; texte du bloc Triathlon comparé par script au paragraphe TRIATHLON de `store-fiche.md` (identique, espaces insécables mis à part) ; recherche de chiffres de dose dans les textes ajoutés (`g`, `mL`, `mg`, `%`) : aucun ; recherche de `Ironman`, `70.3`, `Half` dans `site/` et `store-*.md` : aucun.
 
 ## Points d'attention
 1. **Pousser sur `develop` publie le site** : la PR demande l'accord du porteur. La fiche n'est pas publiée par ce ticket.
@@ -131,3 +131,41 @@ Pour garder les sources : copier `01-saisie-triathlon.png` et `04-horaires-triat
 4. **Capture 03 écartée, constat à transmettre au PO** (hors périmètre) : sur le ravito de la course d'un triathlon, le bloc « La proposition n'atteint pas tout » cite « plafond atteint (120 g/h, eau, sodium) », alors que la course d'un triathlon a son propre plafond, plus bas (`result_tri_run_cap`). Le texte semble reprendre le plafond d'une séance simple (profil « intestin entraîné ») : à vérifier.
 5. Écarts gardés du 121 : la carte A (« Produits ») reste ; les phrases générales du bloc « Pendant » (« Kerozen te rappelle chaque prise ») ne valent ni pour la natation ni pour le triathlon, chacun ayant son bloc qui le précise.
 6. Les maquettes SVG du site ne sont pas mises à jour (les rendus 125 font foi, comme au 121).
+
+## Réalisation (11/12/2026, développeur)
+Branche `feature/125-site-fiche-triathlon` (partie de `develop` à `71d95e7`, 085-e compris). Aucun code de l'appli touché.
+
+### Écarts au texte du ticket (décisions du porteur du 11/12/2026)
+- **4e puce** (site et fiche, texte identique) : « Pendant la séance, un appui par sport (« Je pars à vélo », « Je pars courir ») : Kerozen te rappelle les prises du vélo et de la course, jamais pendant la natation ni les transitions. » (185 caractères ; vérifiée contre `strings_live_triathlon.xml` et la fiche 085-e). Remplace « Pour l’instant, pas d’écran de séance en cours… ». Une 1re version plus longue (227) faisait passer la fiche à 4 008 : raccourcie par moi (c'est mon texte, pas celui du designer), « , et tes triathlons » est gardé sur la 1re ligne.
+- **CA5** sans objet : l'aide n'a pas de phrase sur le triathlon.
+- Table de vérité de `store-fiche.md` : la ligne « 085-e À faire » est remplacée par une ligne « Triathlon en séance » (085-e, PR #182).
+- Note du designer en tête de `site-kerozen.md` : la phrase « Tant que le 085-e n'est pas livré… » est barrée et complétée.
+
+### Site (`site/`)
+- `index.html` : symbole `i-tri`, puce « Triathlon », bloc « 5 ter. Triathlon » (`#triathlon`, classes `wrap apres`), carte B retitrée et nouveau texte, image `capture-sports-*`, descriptions `meta` / `og:description` ; `404.html` : description.
+- Images : `img/capture-triathlon-*` (brute 04) et `img/capture-sports-*` (brute 01), recadrage x 0, y 120, 1440 × 2832, ffmpeg Lanczos, PNG 480 × 944 (rgb24) et WebP qualité 80 en 480 × 944, 720 × 1416, 960 × 1888. Contrôle à l'œil : en-tête entier en haut, bouton citron entier en bas, pas de barre d'état. `img/capture-8-*` supprimés ; plus aucune référence. Noms nouveaux : pas de `?v=` nécessaire (le cache de 7 jours ne connaît pas ces adresses).
+- Aucune règle CSS nouvelle, aucune couleur nouvelle, aucun script.
+
+### Fiche Play Store (`docs/design/`)
+- `store-fiche.md` : en-tête (note du 11/12, phrase « non livré » barrée), § 1 et § 2 « Gardé tel quel avec le triathlon », 1re ligne + « , et tes triathlons », paragraphe TRIATHLON, § 3 recompté, table des affirmations (4 lignes triathlon), § 4 tags et mot-clé, § 6 points 12 à 15 (confidentialité inchangée = CA9), réponses du porteur du 11/12.
+- **Comptage par script** (Node, points de code Unicode, fins de ligne LF) : titre **28 / 30**, description courte **75 / 80**, description longue **3 966 / 4 000** (3 922 caractères + 44 sauts de ligne ; marge 34). Par ligne : 344, 0, 17, 121, 96, 142, 70, 77, 0, 16, 79, 69, 70, 125, 0, 15, 52, 83, 76, 0, 8, 145, 179, 86, 102, 0, 9, 70, 133, 168, 185, 0, 25, 216, 0, 37, 42, 174, 150, 72, 0, 8, 587, 0, 74. Base d'avant : 3 376 (le script confirme 3 376, pas 3 382).
+- `store-captures.md` : en-tête, ligne 8, ancienne capture 8 retirée, fabrication de la capture 8, contrôle des accroches (« Ton triathlon, » 14, « segment par segment. » 20 ; la plus longue reste 21), critère 8.
+- `store-captures/kerozen-capture-8.png` : 1080 × 1920, PNG rgb24 sans transparence ; brute 04 réduite à 648 × 1404 à x = 216, y = 458 (mêmes mesures que les anciennes : liseré 208 / 450, 664 × 1420) ; cadre et bandeau rendus par Chrome sans interface depuis le SVG du gabarit avec la police locale du site, rendu contrôlé identique sur le bandeau de la capture 1. **Barre d'état** : bande x 208 à 872, y 450 à 512 (liseré + 54 px de barre = 120 px de la brute à 45 %) remplacée par ffmpeg (`overlay`) par la même bande de `kerozen-capture-1.png` (18:27, sans notification, thème sombre) ; fond identique (#0A0C0F) sous la bande, jonction invisible.
+- `store-captures/brutes/` : `01-saisie-triathlon.png`, `04-horaires-triathlon.png` (sources).
+
+### Rendus et docs
+- `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` (Chrome sans interface piloté par le protocole DevTools, émulation mobile à 390 px).
+- `docs/design/site-kerozen.md` : note du 11/12 complétée, table des `alt` (§ 7.2), historique (ligne 3).
+- `docs/tests.md` § 148.
+
+### Comment tester
+1. Ouvrir `site/index.html` dans Chrome à 390 et 1280 px : 5 puces (2 lignes à 390), bloc « Triathlon » après « Natation » (capture à droite sur ordinateur), carte B « Vélo, course, trail, natation ou triathlon : à toi de jouer. » avec l'écran Nouvelle séance.
+2. Comparer le bloc du site au paragraphe TRIATHLON de `store-fiche.md` (identique aux espaces insécables près) ; `grep -rn "capture-8\|Pour l’instant" site/` : rien.
+3. Recompter la description longue (bloc entre ``` du § 3) : 3 966.
+4. Regarder `docs/design/store-captures/kerozen-capture-8.png` (barre d'état, bandeau, écran entier).
+
+### Points à valider (porteur / designer)
+1. **Barre d'état de la capture 8** : la « barre propre » des anciennes captures garde l'icône « son coupé » et la batterie en charge (80 %) — toutes les anciennes captures l'ont ; pas de barre en mode démo dans le dépôt. Heure affichée 18:27 (départ prévu 17:15 sur l'écran : sans incohérence, la séance est planifiée).
+2. **Texte de la 4e puce** (le mien, à relire par le designer / PO) ; aucun chiffre, ne dit rien du passage automatique à + 50 % ni des fenêtres sans glucides de la course.
+3. **Marge de la fiche** : 34 caractères ; l'ajout « hydratation / ravitaillement » (§ 6, point 8) ne tient plus sans retirer « , et tes triathlons ».
+4. Phrase générale du bloc « Pendant » (« Démarre la séance et pars : Kerozen te rappelle chaque prise. ») : désormais vraie aussi pour un triathlon, sauf pendant natation et transitions (précisé dans le bloc Triathlon).
