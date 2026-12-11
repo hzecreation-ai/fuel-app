@@ -10,6 +10,7 @@
 
 - Le site tient en **une page d'accueil**, qui raconte l'appli dans l'ordre où tu t'en sers : **avant** la sortie (tu prépares au calme), **pendant** (un coup d'œil en plein effort), **après** (tu compares et tu notes ton ressenti). Trois petites pages la complètent : confidentialité, mentions légales, aide et contact.
 > **Mise à jour du 10/12/2026 (ticket 121, natation)** : la consigne « natation jamais mentionnée » (porteur, 08/12/2026, point 7) est **levée** : la natation est livrée dans l'appli 1.0.0 (PR #161, 09/12/2026) et le porteur a demandé le 09/12/2026 que le site la présente comme la fiche Play Store (le 10/12/2026 : « tout doit concorder », site, fiche et appli). Le triathlon n'est pas livré : il n'est toujours cité nulle part. Changements : puce « Natation » dans le héros (icône `i-swim`, reprise de l'icône de l'appli 084-j en trait de 2 px comme les trois autres), bloc « 5 bis. Natation » après « Après » (accroche de la capture 7 de la fiche, texte du paragraphe NATATION de `store-fiche.md`, **aucun chiffre de dose**), carte B retitrée « Vélo, course, trail ou natation : à toi de jouer. », capture 8 refaite (4 tuiles), descriptions `meta` / `og:description` alignées sur la description courte de la fiche, une phrase sur la natation dans l'aide (rappels). La carte A garde la capture « Produits » (ancienne capture 7 de la fiche, retirée de la fiche mais toujours vraie dans l'appli) : la capture natation du site s'appelle `capture-natation-*`, pour ne pas confondre les numéros.
+> **Note du 11/12/2026 (ticket 125, triathlon, designer-ux)** : le triathlon est livré dans `develop` (085-d4, 123, 124) ; la règle « le triathlon n'est cité nulle part » est **levée**. Le site le présente comme la fiche Play Store : puce « Triathlon » (icône reprise de `ic_sport_triathlon.xml`), bloc « 5 ter. Triathlon » après le bloc Natation (titre = accroche de la nouvelle capture 8 de la fiche, « Ton triathlon, segment par segment. », texte = paragraphe TRIATHLON de `store-fiche.md`, aucun chiffre de dose), carte B retitrée et illustrée par l'écran « Nouvelle séance » à cinq choix (`capture-sports-*`, remplace `capture-8-*`). ~~Tant que le 085-e n'est pas livré, le site dit qu'un triathlon se prépare mais ne se démarre pas (pas de rappels).~~ Le 085-e (séance en cours du triathlon) est livré (décision du porteur du 11/12/2026) : la 4e puce du bloc dit qu'on suit son triathlon en séance (un appui par sport, « Je pars à vélo », « Je pars courir », aucun rappel pendant la natation ni les transitions) et l'aide n'a pas de phrase sur le triathlon. Textes exacts et recadrages : `docs/tickets/125-site-et-fiche-triathlon.md`.
 
 - Il a **le visage de l'appli** : fond sombre, citron pour le bouton, ambre pour les prises, la fleur, l'arche et la gemme, la police Google Sans Flex, le tutoiement.
 - Les titres sont **les accroches que tu as déjà validées** pour la fiche Play Store. Le titre principal est celui de la bannière : « Ton ravito d'endurance, calculé et rappelé. »
@@ -503,8 +504,10 @@ Remarques sur les captures brutes du 08/12/2026 (utiles aussi pour la fiche Play
 | Capture 5 | « Écran de la séance en cours, sur fond noir : chrono, compte à rebours de la prochaine prise, grands boutons Pris et Sauté. » |
 | Capture 6 | « Fiche d’une séance terminée : prévu et réalisé pour chaque nutriment, et ressenti noté. » |
 | Capture 7 (Produits, carte A ; plus dans la fiche depuis le 09/12) | « Écran Produits : les favoris, avec leurs apports et leur stock. » |
-| Capture 8 (refaite le 10/12, ticket 121) | « Premier lancement, étape Ton sport : choix entre vélo, course à pied, trail et natation. » |
+| ~~Capture 8 (refaite le 10/12, ticket 121)~~ | Retirée le 11/12/2026 (ticket 125) : fichiers `capture-8-*` supprimés |
+| Capture sports (carte B, `capture-sports-*`, ticket 125) | « Écran Nouvelle séance : choix entre vélo, course à pied, trail, natation et triathlon. Le triathlon est choisi, au format M, environ 2 h 45. » |
 | Capture natation (bloc 5 bis, ticket 121) | « Carte accompagnateur d’une séance de natation en eau libre, départ à 08:00 : quatre arrêts, de 09:00 à 10:30, avec pour chacun la boisson à tendre et les gels. » (pas de chiffre de dose dans le texte, CA3 du 121) |
+| Capture triathlon (bloc 5 ter, `capture-triathlon-*`, ticket 125) | « Écran Horaires des prises d’un triathlon M, départ à 17:15 : rien pendant la natation ni pendant T1, puis une prise toutes les 20 minutes sur le vélo, premiers glucides à 18:06. » (aucun chiffre de dose) |
 | Formes de décor, onde, pictogrammes, formes des nutriments du bloc 2 | Aucun (`alt=""` ou `aria-hidden`) : le mot est écrit à côté |
 
 ## 8. Recommandations pour la construction
@@ -593,6 +596,7 @@ Mettre le site en ligne est une action visible de l'extérieur : elle demande l'
 |---|---|---|---|
 | 1 | 08/12/2026 | designer-ux | Première conception : plan, textes, charte web, maquettes mobile et bureau. |
 | 2 | 10/12/2026 | developpeur | Ticket 121 : natation ajoutée (consigne « natation jamais mentionnée » levée, décision du porteur des 09 et 10/12/2026). Les maquettes SVG ne sont pas mises à jour : les rendus `rendus/121-apres-*.png` font foi. |
+| 3 | 11/12/2026 | developpeur | Ticket 125 : triathlon ajouté (puce, bloc « 5 ter. Triathlon », carte B à cinq choix, descriptions `meta`). Le 085-e étant livré, le site dit qu'on suit son triathlon en séance (décision du porteur du 11/12/2026). Les maquettes SVG ne sont pas mises à jour : les rendus `rendus/125-apres-*.png` font foi. |
 
 ## Réponses du porteur (08/12/2026)
 

@@ -5211,3 +5211,29 @@ Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), e
   - « QA2 - triathlon without carbs starts… » : triathlon S sans glucides (`startsWithoutSchedule`), gorgées activées ⇒ démarré, service publié avec la chronologie, aucun rappel ni alarme, ni après « Je pars à vélo » / « Je pars courir » ; aucune notification de prise ; arrêt ⇒ `DONE`.
 - Sondage (test temporaire, retiré) : double appui à 300 ms sur « Je pars à vélo » ⇒ vélo puis course démarrés, rappels du vélo perdus — **BUG-215** (majeure).
 - Commentaires périmés corrigés (« Je pars en vélo », « premier segment non confirmé », « un triathlon ne démarre pas ») dans `LiveSessionScreen`, `LiveSessionViewModel`, `LiveSessionController`.
+
+## 148. Site Kerozen et fiche Play Store : triathlon (ticket 125) — réalisation
+### 148.1 Cas de test (site statique et textes, sans test automatique)
+| # | Cas | Méthode | Résultat (11/12/2026, développeur) |
+|---|---|---|---|
+| 1 | Bloc Triathlon du site = paragraphe TRIATHLON de `store-fiche.md` | script Node, comparaison puce par puce après normalisation des espaces insécables | identique (4 puces) |
+| 2 | Aucun chiffre de dose dans les textes ajoutés | regex `\d+ (g\|mL\|mg\|%)`, `g/h`, `mL/h`, `mg/h` sur le bloc du site (alt compris) et le paragraphe de la fiche | aucun (seulement des heures et « 20 minutes ») |
+| 3 | Ni « Ironman », ni « 70.3 », ni « Half » | `grep -rni "ironman\|70\.3\|half" site docs/design/store-fiche.md docs/design/store-captures.md` | 0 |
+| 4 | Plus aucune puce « Pour l’instant, pas d’écran de séance en cours… » ni phrase de l’aide sur le triathlon (décision du porteur du 11/12/2026) | `grep -rn "Pour l’instant\|ne se démarre pas" site/` et dans le bloc de la description longue ; `grep -c triathlon site/aide.html` | 0 ; 0 (la fiche ne la cite que dans ses notes, comme texte retiré) |
+| 5 | 4e puce vraie dans l’appli | lecture de `strings_live_triathlon.xml` (`live_tri_start_bike`, `live_tri_start_run`, `live_tri_quiet_*`), fiche 085-e (rappels seulement pour vélo et course) | vraie |
+| 6 | Longueur de la fiche | script Node (points de code, LF) : titre, description courte, description longue | 28 / 30, 75 / 80, **3 966 / 4 000** (44 sauts de ligne) |
+| 7 | Images du site aux tailles du `srcset`, dimensions = `width` / `height` | `ffprobe` sur `capture-sports-*`, `capture-triathlon-*` | 480 × 944 (PNG rgb24 et WebP), 720 × 1416, 960 × 1888 |
+| 8 | `capture-8` retirée du site | `grep -rn capture-8 site/` ; `site/img/capture-8-*` supprimés | 0 |
+| 9 | HTML : `id` uniques, ancres et `aria-labelledby` résolus, `alt` sur chaque `img`, fichiers référencés (y compris `srcset`) présents, balises équilibrées | script Node | OK (5 pages) |
+| 10 | Ni JS, ni ressource tierce ajoutés | `grep` `<script`, `javascript:`, `@import`, `https?://` | aucun nouveau (liens sortants existants de la confidentialité et des mentions légales) |
+| 11 | Rendus 390 / 1280 px avant / après | Chrome sans interface piloté par le protocole DevTools (émulation mobile à 390 px) ; `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` | regardés : 5 puces sur 2 lignes à 390 px sans mot coupé ; bloc Triathlon capture à droite sur ordinateur, sous le texte sur mobile ; carte B à cinq choix |
+| 12 | Lisibilité à 200 % (360 px) | même outil, `font-size: 200%` sur `html`, `scrollWidth` | 360 (aucun défilement horizontal), aucun mot coupé à l’œil |
+| 13 | Capture 8 de la fiche | `ffprobe` ; lecture du PNG | 1080 × 1920, PNG rgb24 sans transparence ; écran entier 648 × 1404 à y = 458 ; bandeau « Ton triathlon, » (citron) / « segment par segment. » (blanc) ; barre d’état de la capture 1 (18:27) collée à la place de celle de la brute (17:15, 46 % en charge), jonction invisible |
+| 14 | Contrastes | aucune couleur nouvelle (classes existantes `apres`, `puce`, `coches`) | paires déjà vérifiées au 117 / 121 |
+
+### 148.2 Non vérifié / points ouverts
+- Rendu réel sur Cloudflare Pages (nouveaux noms d’images, donc pas de `?v=` à ajouter) : après fusion, avec l’accord du porteur.
+- Barre d’état de la capture 8 : celle des anciennes captures garde l’icône « son coupé » et la batterie en charge (aucune barre en mode démo dans le dépôt) ; à valider par le porteur.
+
+### 148.3 Revue + QA (11/12/2026)
+Contrôles refaits par la QA (scripts propres : Node pour les textes et le HTML, ffprobe / ffmpeg pour les images, Chrome sans interface par le protocole DevTools pour le rendu) : cas 1 à 13 du § 148.1 confirmés. Longueurs 28 / 75 / 3 966 ; 4 puces identiques site / fiche ; aucune dose, aucun « Ironman / 70.3 / Half / Bike Fuel » ; 5 pages sans défilement horizontal à 360 (police 200 %), 390 et 1280 px ; capture 8 : jonction de la barre d'état uniforme au pixel. Verdict vert, aucun bug ouvert.
