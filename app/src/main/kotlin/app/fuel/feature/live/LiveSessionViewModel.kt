@@ -127,8 +127,8 @@ class LiveSessionViewModel(
     }
 
     /**
-     * Triathlon (ticket 085-e) : bouton qui nomme le segment qu'il démarre (« Je pars en vélo ») ; le contrôleur confirme
-     * le premier segment non confirmé et recale les rappels restants. Aucune confirmation demandée.
+     * Triathlon (ticket 085-e) : bouton qui nomme le sport qu'il démarre (« Je pars à vélo », « Je pars courir ») ; le
+     * contrôleur démarre le sport suivant celui en cours et recale les rappels restants. Aucune confirmation demandée.
      */
     fun startNextSegment() {
         viewModelScope.launch(action("live-next-segment")) { actions.startNextSegment(sessionId) }

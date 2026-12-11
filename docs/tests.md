@@ -5203,3 +5203,11 @@ Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), e
 - `data` — `MultisportLiveSegmentsTest` (6, +2) : `resumeTriathlon` et `finishTriathlon` (D2, une transaction chacune ; prises données seulement, D3).
 - Contre-épreuves : `SPORT_OVERRUN_LIMIT` à 0 ⇒ 17 tests rouges (`SegmentTimelineTest`, `TriathlonLiveControllerTest`) ; filtre « segments avec rappels » retiré de la fin ⇒ test de fin D3 rouge ; annulées.
 - Suite complète JDK 21 verte : app 2 787 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts. Moteur et schéma Room inchangés.
+
+### 147.6 Revue + QA, 2e passe (11/12/2026)
+- `app` — `TriathlonLiveQaSecondPassTest` (nouveau, 3, Room en mémoire + vrai `AlarmManager`) :
+  - « QA2 - process killed during the swim margin… » : toujours dans l'eau à 40 min (prévu 32), processus tué, alarmes perdues ; nouveau contrôleur + `reschedule()` ⇒ toujours la natation, prises du vélo et de la course après la limite (+ 16 min), alarmes identiques, rien n'a sonné ; « Je pars à vélo » à 42 min ⇒ vélo + 6 min, course + 6 + 37,5 min, alarmes recalées.
+  - « QA2 - Je pars a velo without ever Je pars courir… » : vélo démarré à l'heure, aucun autre appui, `fireDue()` minute par minute jusqu'à la fin ⇒ les 5 prises sonnent, celles de la course seulement après 150,5 min (limite du vélo + T2) ; T2 affichée entre la limite et la course.
+  - « QA2 - triathlon without carbs starts… » : triathlon S sans glucides (`startsWithoutSchedule`), gorgées activées ⇒ démarré, service publié avec la chronologie, aucun rappel ni alarme, ni après « Je pars à vélo » / « Je pars courir » ; aucune notification de prise ; arrêt ⇒ `DONE`.
+- Sondage (test temporaire, retiré) : double appui à 300 ms sur « Je pars à vélo » ⇒ vélo puis course démarrés, rappels du vélo perdus — **BUG-215** (majeure).
+- Commentaires périmés corrigés (« Je pars en vélo », « premier segment non confirmé », « un triathlon ne démarre pas ») dans `LiveSessionScreen`, `LiveSessionViewModel`, `LiveSessionController`.

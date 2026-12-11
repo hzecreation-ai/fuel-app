@@ -170,7 +170,7 @@ class LiveSessionController(
             return if (active.id == sessionId) StartResult.Started else StartResult.OtherActive(active.id)
         }
         val session = sessions.get(sessionId)
-        // Ticket 085-d1 (architecte § 7) : garde à l'entrée de la séance en cours ; un triathlon ne démarre pas (085-e).
+        // Ticket 085-d1 (architecte § 7) : garde à l'entrée de la séance en cours (triathlon illisible refusé).
         if (session == null || session.status != SessionStatus.PLANNED || !SessionCapabilities.canStart(session)) {
             return StartResult.NotStartable
         }

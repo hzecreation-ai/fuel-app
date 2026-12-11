@@ -120,7 +120,7 @@ data class LiveScreenActions(
     val onCancel: () -> Unit = {},
     /** Ticket 084-g : « Carte accompagnateur » du menu « ⋮ » d'une séance sans rappel. */
     val onCompanionCard: () -> Unit = {},
-    /** Ticket 085-e : bouton d'un triathlon qui démarre le segment suivant (« Je pars en vélo »). */
+    /** Ticket 085-e : bouton d'un triathlon qui démarre le sport suivant (« Je pars à vélo », « Je pars courir »). */
     val onNextSegment: () -> Unit = {}
 )
 

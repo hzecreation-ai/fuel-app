@@ -1,6 +1,6 @@
 # Ticket 085-e — Triathlon : séance en cours à segments
 
-- **Statut** : En revue (11/12/2026, 2e passe : décisions du porteur du 11/12 appliquées)
+- **Statut** : Revue + QA 2e passe vert avec réserve BUG-215 (11/12/2026)
 - **Taille** : M
 - **Dépendances** : 085-d
 - **Parent** : 085 (ADR 014 § 4), 015 (séance en cours), 084-g (séance sans rappel)
@@ -153,3 +153,34 @@ Cohérent partout où il est lu aujourd'hui : séance en cours (`SegmentTimeline
 
 ### Non vérifié ici
 Comportement sur téléphone (liste « À vérifier sur le S25 ») : notification rafraîchie toutes les 30 s, absence de vibration écran éteint, rendu du bloc segment. Pas de maquette du designer pour cet écran (point PO 1).
+
+## Revue + QA (2e passe, 11/12/2026)
+**Verdict : vert avec une réserve** : BUG-215 (majeure, non bloquante au sens de l'avis du PO sur l'« appui par erreur », mais à corriger avant la 1.1.0 ; correctif petit). Commit relu : `324f767`. Commit de la passe : tests ajoutés, commentaires périmés corrigés, BUG-215 ouvert.
+
+Suite complète JDK 21 : app 2 790 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, **0 échec** ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` verts ; `INTERVALS_CLIENT_ID=fake-xxx` `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+### Points creusés
+| Point | Vérification | Résultat |
+|---|---|---|
+| Natation dépassée : aucun rappel | `TriathlonLiveControllerTest` « swim longer than planned… » (aucune alarme avant 52 min, rien de montré à 46 min) | OK |
+| Recalage après appui en avance / en retard | « late… 43 min », « early… 30 min » (prises, alarmes) ; `SegmentTimelineTest` | OK |
+| Rappels du vélo retirés après « Je pars courir », jamais reportés | « Je pars courir early… » (3e prise retirée, course inchangée en grammes, gorgées ≤ appui) ; `TriathlonRemindersTest` ; filtres `prescribed` / `buildTriathlon` cohérents à la seconde près (relu) | OK |
+| Pause pendant l'attente | « pause while the swim waits… » (contrôleur et axe) | OK |
+| Relance du processus pendant une marge | **ajouté** `TriathlonLiveQaSecondPassTest` « process killed during the swim margin… » : natation conservée, alarmes identiques, appui ensuite recalé | OK |
+| « Je pars à vélo » sans jamais « Je pars courir » | « the bike started by the athlete keeps its reminders… » ; **ajouté** « Je pars a velo without ever Je pars courir… » (`fireDue` minute par minute : prises de course seulement après 150,5 min, T2 entre la limite et la course) | OK (conséquence assumée, à relire par le PO) |
+| Triathlon sans glucides : aucune notification de prise | `MultisportElsewhereTest`, `HomeTriathlonNoCarbsTest` ; **ajouté** « triathlon without carbs starts… » (gorgées activées : aucun rappel ni alarme, service publié, appuis et arrêt) | OK |
+| Non-régression séance simple / natation seule / annulation | `LiveSessionControllerTest`, `SwimmingRemindersTest`, `ScheduleSwimmingTest`, « cancelling the triathlon… » ; `PlannedSessionStart` relu (règles 047 / 084-g inchangées hors triathlon sans glucides) | OK |
+| D2 (`@Transaction` reprise / fin) | `SessionDao.resumeTriathlon` / `finishTriathlon` `open` + `@Transaction` ; `MultisportLiveSegmentsTest` (+2) | OK |
+| D3 (« Non confirmé » vélo / course seulement) | « finish - only the intakes of the bike and the run… » (prise en natation et prise retirée restent prévues) | OK |
+| Chaînes | `live_tri_start_swim/_t1/_t2` retirées et plus référencées ; tutoiement ; textes du PO appliqués ; pas d'autre langue | OK |
+| Accessibilité minimale | bouton `FuelButtonSize.Large`, libellé = texte, ≥ 48 dp testé (`TriathlonLiveScreenTest`) ; « Démarrer » / « Voir les conseils » du héros avec `contentDescription` | OK |
+
+### Défauts
+- **Corrigé (commit de la passe)** : commentaires périmés après les décisions du porteur (« Je pars en vélo », « premier segment non confirmé », « un triathlon ne démarre pas ») dans `LiveSessionScreen.LiveScreenActions`, `LiveSessionViewModel.startNextSegment`, `LiveSessionController.start`.
+- **BUG-215 (majeure, ouvert)** : double appui rapide sur « Je pars à vélo » (rebond, doigts mouillés) : le bouton devient aussitôt « Je pars courir » au même endroit, le 2e appui démarre la course ⇒ vélo de durée nulle, tous ses rappels retirés. Reproduit (300 ms). Piste : durée minimale du sport démarré au bouton avant d'accepter le suivant, ou anti-rebond. Voir `docs/tickets/BUG-215-triathlon-double-appui-saute-le-velo.md`.
+- **Écart à valider par le porteur** : point 3 « démarrable depuis les horaires » non fait pour un triathlon sans glucides (pas d'écran Horaires sans ravito) ; démarrage depuis l'accueil seulement.
+- **Remarque (comportement voulu, à relire par le PO)** : après la limite de la natation (48 min en M) le vélo passe seul à 52 min ; un athlète encore dans l'eau voit ensuite « Je pars courir » et ne peut plus recaler le départ du vélo.
+- **Pour l'architecte** : `docs/architecture.md` § rappels (« premier segment non confirmé », « Je pars en vélo ») et ADR 014 § 4 à mettre à jour selon les décisions du 11/12.
+
+### Non vérifié ici
+Téléphone (liste « À vérifier sur le S25, 2e passe ») : rafraîchissement de la notification, vibrations écran éteint, rendu du bloc segment.
