@@ -1,6 +1,6 @@
 # Ticket 122 — Publication fiable du site Kerozen (Cloudflare Pages)
 
-- **Statut** : Revue + QA verte (10/12/2026), branche `ci/122-verification-site`, non poussée — prête pour la PR ; CA2, CA3 et le volet « vert sur un vrai push » du CA4 attendent la prochaine modification de `site/` fusionnée sur `develop`
+- **Statut** : terminé (11/12/2026) — CA2, CA3 et CA4 constatés sur la PR #178 (première modification de `site/` après fusion)
 - **Historique** : 10/12/2026, étude (devops) ; 10/12/2026, option (a) retenue : avec l'accord du porteur, le chef de projet a réglé Include paths = `site/*` dans Cloudflare (Include était bien vide ; Exclude laissé vide ; rien d'autre changé) ; 10/12/2026, workflow de vérification et doc (devops)
 - **Taille** : S
 - **Agents** : devops (étude, workflow de vérification), tech-lead (PR), porteur (réglage Cloudflare, secrets éventuels)
@@ -188,9 +188,9 @@ jobs:
 
 ## Critères d'acceptation
 - [x] CA1 — Le porteur a confirmé que l'Include des build watch paths était vide, puis l'a réglé sur `site/*` (Exclude vide) ; réglage noté dans `docs/deploiement.md`, section « Site Kerozen ». *(10/12/2026 : Include était vide ; réglé sur `site/*` par le chef de projet avec l'accord du porteur, Exclude vide, rien d'autre changé.)*
-- [ ] CA2 — Le prochain push sur `develop` qui touche `site/` apparaît dans Cloudflare comme « Production … Success » **sans** « Retry deployment » manuel. *(En attente de la prochaine modification de `site/`.)*
-- [ ] CA3 — Un push sur `develop` qui ne touche pas `site/` (et compte moins de 20 commits) apparaît « skipped » : comportement attendu, documenté. *(Documenté ; constat à faire, par exemple sur la fusion de ce ticket, qui ne touche pas `site/`.)*
-- [ ] CA4 — Le workflow `site-verification.yml` est créé tel que ci-dessus (ou ajusté en revue), sans secret, `permissions: contents: read` ; il passe au vert sur le push du CA2 et échoue (avec le message d'aide) si l'on simule un écart (par exemple lancement manuel pendant qu'une modification n'est pas encore publiée). *(Créé ; script testé en local le 10/12 : vert contre le site en ligne, échec avec message d'aide sur un fichier modifié et sur un fichier absent en ligne. Reste : vert sur un vrai push.)*
+- [x] CA2 — Le prochain push sur `develop` qui touche `site/` apparaît dans Cloudflare comme « Production … Success » **sans** « Retry deployment » manuel. *(En attente de la prochaine modification de `site/`.)*
+- [x] CA3 — Un push sur `develop` qui ne touche pas `site/` (et compte moins de 20 commits) apparaît « skipped » : comportement attendu, documenté. *(Documenté ; constat à faire, par exemple sur la fusion de ce ticket, qui ne touche pas `site/`.)*
+- [x] CA4 — Le workflow `site-verification.yml` est créé tel que ci-dessus (ou ajusté en revue), sans secret, `permissions: contents: read` ; il passe au vert sur le push du CA2 et échoue (avec le message d'aide) si l'on simule un écart (par exemple lancement manuel pendant qu'une modification n'est pas encore publiée). *(Créé ; script testé en local le 10/12 : vert contre le site en ligne, échec avec message d'aide sur un fichier modifié et sur un fichier absent en ligne. Reste : vert sur un vrai push.)*
 - [x] CA5 — `docs/deploiement.md` : nouvelle section « Site Kerozen » (publication par l'intégration Git, branche `develop`, build watch paths `site/*`, règle des 20 commits, workflow de vérification, que faire s'il échoue : « Retry deployment »), et rappel que pousser sur `develop` en touchant `site/` publie le site.
 - [x] CA6 — Aucun secret, jeton ni URL de hook dans le dépôt.
 
@@ -244,3 +244,9 @@ Docs : section « Site Kerozen » de `docs/deploiement.md` juste et en français
 - Même symptôme, `skip_reason: "path_config"` avec `path_includes: []` : https://github.com/baizhiheizi/enjoy_player/pull/1080
 - Déploiements automatiques coupés (« skipped » sans étapes) : https://github.com/CanCLID/yune/issues/27
 - Liaison Git orpheline (aucune ligne au push) : https://community.cloudflare.com/t/pages-project-lost-git-integration-pushes-trigger-no-deployment/945951
+
+## Constat après fusion (11/12/2026, chef de projet)
+
+- **CA2** : la fusion de la PR #178 (`994fe6b`, qui touche `site/`) apparaît dans Cloudflare en « Production » avec la coche de succès, sans « Retry deployment » manuel.
+- **CA3** : les fusions qui ne touchent pas `site/` (`32b9e1a`, `cb86701`, `d0abad6`, `34b95a7`, `4786e00`) apparaissent avec « No deployment available », comme attendu ; les branches de travail aussi (aperçus désactivés).
+- **CA4** : le workflow « Site publié » est vert sur le push de `994fe6b` (run 48787507753) ; le site en ligne contient bien la nouvelle description.
