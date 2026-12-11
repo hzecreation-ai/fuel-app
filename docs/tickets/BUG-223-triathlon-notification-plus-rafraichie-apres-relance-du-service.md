@@ -1,6 +1,6 @@
 # BUG-223 — Triathlon en cours : après une relance du service par le système, la notification n'est plus rafraîchie toutes les 30 s
 
-- **Statut** : En revue (trouvé le 11/12/2026 en revue + QA de BUG-221 et BUG-222, lecture de code ; corrigé le 11/12/2026 sur la branche `fix/217-220-triathlon-petits-defauts`)
+- **Statut** : Revue + QA verte, à fusionner (trouvé le 11/12/2026 en revue + QA de BUG-221 et BUG-222, lecture de code ; corrigé le 11/12/2026 sur la branche `fix/217-220-triathlon-petits-defauts`)
 - **Gravité** : mineure (cas rare : processus tué puis service relancé par Android ; la notification se remet à jour au prochain rappel, appui ou réponse)
 - **Tickets liés** : 085-e (rafraîchissement `segmentTick`), BUG-221, BUG-222
 
@@ -44,3 +44,25 @@ Dans `onStartCommand`, programmer aussi `segmentTick` quand l'état n'est pas en
 
 Suite complète JDK 21 + release : verte (app 2 841 tests, 201 ignorés ; data 247, 1 ignoré ; engine 744 ; network 153 ; 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent`).
 - `docs/tests.md` § 149.4
+
+## Revue + QA (11/12/2026)
+**Verdict : vert.** Correctif minimal et juste ; aucun défaut bloquant ni majeur.
+
+Points vérifiés (lecture de code + tests) :
+- **Jamais deux `segmentTick` en attente** : `removeCallbacks` avant chaque `postDelayed` dans `onStartCommand` ; dans `run()`, un seul repost par passage. Couvert par T-223-2 et Q-223-3.
+- **Arrêt propre** : séance terminée ou annulée ⇒ `finish` publie `null` puis `syncService(null)` ⇒ `LiveSessionService.stop` met `running` à faux avant `stopService` ⇒ le passage suivant ne se reprogramme pas, même si `onDestroy` tarde ; `onDestroy` retire `tick` et `segmentTick`. Natation relue ⇒ `needed` faux ⇒ même chemin. Q-223-1, Q-223-2.
+- **Séance simple** : inchangée (s'arrête au premier passage une fois l'état relu) ; chemins normaux (état déjà publié) strictement identiques.
+- **Course `reschedule()` / tick** : tout sur le fil principal côté service ; `publish` écrit l'état puis appelle `syncService` : un passage entre les deux rafraîchit au pire une fois de plus (sans effet). Si la relecture dépasse 30 s, premier rafraîchissement à 60 s : acceptable.
+
+Remarque (non bloquante, pas de changement) :
+- R1 : si la relecture ne publie rien sans arrêter le service (`load(session)` nul ⇒ `return` dans `reschedule`, ou exception dans la coroutine), `live.value` reste `null` avec `running` vrai : `segmentTick` se reprogramme toutes les 30 s indéfiniment sans rien publier. Coût négligeable (un `Handler` sur `uptimeMillis`, sans wakelock : ne réveille pas le processeur), et le service resterait de toute façon au premier plan dans ce cas (comportement préexistant). Le borner casserait la reprise si la séance est relue plus tard (`startOrUpdate` ne repasse pas par `onStartCommand`). Q-223-3 fige ce comportement.
+
+Tests ajoutés (QA) dans `LiveSessionServiceRestartTest` :
+- Q-223-1 : triathlon relancé puis séance arrêtée ⇒ plus aucun rafraîchissement ni tâche sur le fil principal (sans `onDestroy`).
+- Q-223-2 : triathlon relancé puis service détruit, séance toujours en cours ⇒ aucune tâche en attente.
+- Q-223-3 : état ramené à `null` service en marche ⇒ rien publié sur 120 s, prochain passage toujours à ≤ 30 s.
+- Mutations vérifiées : sans la garde `if (running)` ⇒ T-223-4 et Q-223-1 rouges ; sans `removeCallbacks(segmentTick)` dans `onDestroy` ⇒ Q-223-2 rouge.
+
+Non vérifié : relance réelle sur le S25 (téléphone occupé) — à faire selon « Comment tester ».
+
+Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) : **verte** — app 2 844 tests (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug`. `INTERVALS_CLIENT_ID=fake-xxx ./gradlew :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` : vert.

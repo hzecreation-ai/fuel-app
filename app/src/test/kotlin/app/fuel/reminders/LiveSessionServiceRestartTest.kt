@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.NotificationManager
 import android.app.Service
 import android.os.Looper
+import android.os.SystemClock
 import app.fuel.FuelApplication
 import app.fuel.data.repository.PlannedItem
 import app.fuel.testing.LiveFixtures
@@ -12,6 +13,7 @@ import app.fuel.testing.TriathlonLiveFixtures
 import app.fuel.testing.useClock
 import java.time.Duration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -188,5 +190,58 @@ class LiveSessionServiceRestartTest {
         assertFalse(refreshedAfter(120))
         // Plus rien de programmé sur le fil principal par le service (ni minuterie, ni rafraîchissement).
         assertEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).nextScheduledTaskTime)
+    }
+
+    @Test
+    fun `QA BUG-223 - triathlon restarted, then the session is stopped - the refresh stops for good`() {
+        val id = triathlon()
+        startedBeforeTheKill(id)
+        restartedBySystem()
+        assertTrue(refreshedAfter(30))
+
+        // Séance terminée : le contrôleur arrête le service. Sous Robolectric, stopService ne détruit pas le service
+        // construit par le test : le rafraîchissement doit s'éteindre de lui-même (état nul, running faux).
+        runBlocking { container.liveSession.stop() }
+        assertNull(container.liveSession.live.value)
+        assertFalse(LiveSessionService.running)
+
+        assertFalse(refreshedAfter(30))
+        assertFalse(refreshedAfter(120))
+        assertEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).nextScheduledTaskTime)
+    }
+
+    @Test
+    fun `QA BUG-223 - triathlon restarted, service destroyed by the system - no refresh left pending`() {
+        val id = triathlon()
+        startedBeforeTheKill(id)
+        restartedBySystem()
+
+        service!!.destroy()
+        service = null
+
+        // onDestroy retire segmentTick, même si la séance est toujours en cours (état publié).
+        assertNotNull(container.liveSession.live.value?.timeline)
+        assertEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).nextScheduledTaskTime)
+        assertFalse(refreshedAfter(120))
+    }
+
+    @Test
+    fun `QA BUG-223 - state still null while the service runs - waits without publishing, one pending refresh`() {
+        val id = triathlon()
+        startedBeforeTheKill(id)
+        restartedBySystem()
+        assertTrue(refreshedAfter(30))
+
+        // État ramené à nul sans arrêt du service (relecture en échec, `load` nul) : simulé en touchant l'état privé.
+        val field = LiveSessionController::class.java.getDeclaredField("_live").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (field.get(container.liveSession) as MutableStateFlow<LiveSnapshot?>).value = null
+        assertTrue(LiveSessionService.running)
+
+        // segmentTick se reprogramme toutes les 30 s sans rien publier ; jamais plus de 30 s d'avance.
+        assertFalse(refreshedAfter(90))
+        val next = shadowOf(Looper.getMainLooper()).nextScheduledTaskTime.toMillis() - SystemClock.uptimeMillis()
+        assertTrue("prochain passage dans ]0 ; 30 s] : $next ms", next in 1..30_000)
+        assertFalse(refreshedAfter(30))
     }
 }

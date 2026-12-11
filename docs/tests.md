@@ -5298,3 +5298,11 @@ Relance du service par Android (`START_STICKY`, intent nul, nouveau processus, �
 | T-223 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 841 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
 
 À revérifier sur le S25 : voir « Comment tester » de la fiche BUG-223 (`adb shell am crash` pendant le vélo).
+
+#### 149.4 bis BUG-223 — revue + QA (11/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-223-1 | Triathlon relancé puis séance arrêtée ⇒ rafraîchissement éteint de lui-même (`running` faux), aucune tâche restante | `LiveSessionServiceRestartTest` | OK |
+| Q-223-2 | Triathlon relancé puis service détruit (séance en cours) ⇒ `onDestroy` retire `segmentTick` | `LiveSessionServiceRestartTest` | OK |
+| Q-223-3 | État `null` service en marche (relecture sans publication) ⇒ attente sans rien publier, un seul passage en attente ≤ 30 s | `LiveSessionServiceRestartTest` | OK (boucle à 30 s assumée, sans wakelock) |
+| Q-223 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 844 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
