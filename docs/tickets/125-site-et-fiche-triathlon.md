@@ -1,6 +1,6 @@
 # Ticket 125 — Site Kerozen et fiche Play Store : ajouter le triathlon
 
-- **Statut** : En revue (développeur, 11/12/2026) — revue + QA à faire ; capture 8 et rendus à montrer au porteur avant fusion
+- **Statut** : Revue + QA verte (11/12/2026) — capture 8 et rendus à montrer au porteur avant fusion
 - **Taille** : S
 - **Agents** : designer-ux (textes, choix et recadrage des captures : cette fiche), developpeur (site, fichiers de la fiche, images), qa (revue + QA)
 - **Dépendances** : 085-d4 (triathlon visible, fusionné), 123 et 124 (perte cumulée, marge d'eau partagée), BUG-214 ; 121 (site natation, modèle de ce ticket) ; 021 (fiche Play Store)
@@ -122,7 +122,7 @@ Pour garder les sources : copier `01-saisie-triathlon.png` et `04-horaires-triat
 - [x] **CA11 — Fichier de la capture 8** : `docs/design/store-captures/kerozen-capture-8.png` refait à partir de `04-horaires-triathlon.png` (ou de sa version en mode démo si le porteur la fournit) dans le gabarit `store-cadre-capture.svg` : 1080 × 1920, PNG 24 bits sans transparence, capture entière 648 × 1404 centrée, bandeau 2 lignes (citron « Ton triathlon, », blanc « segment par segment. »). Rendu regardé.
 
 ### Clôture
-- [ ] **CA12 (rendus et contrôles faits par le développeur, revue + QA à faire) — Revue + QA verte** : rendus du site avant / après joints (390 et 1280 px : héros avec les puces, blocs Natation et Triathlon, cartes), sous `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` ; texte du bloc Triathlon comparé par script au paragraphe TRIATHLON de `store-fiche.md` (identique, espaces insécables mis à part) ; recherche de chiffres de dose dans les textes ajoutés (`g`, `mL`, `mg`, `%`) : aucun ; recherche de `Ironman`, `70.3`, `Half` dans `site/` et `store-*.md` : aucun.
+- [x] **CA12 — Revue + QA verte** (11/12/2026, voir « Revue + QA ») : rendus du site avant / après joints (390 et 1280 px : héros avec les puces, blocs Natation et Triathlon, cartes), sous `docs/design/rendus/125-{avant,apres}-{390,1280}-{heros,sports}.png` ; texte du bloc Triathlon comparé par script au paragraphe TRIATHLON de `store-fiche.md` (identique, espaces insécables mis à part) ; recherche de chiffres de dose dans les textes ajoutés (`g`, `mL`, `mg`, `%`) : aucun ; recherche de `Ironman`, `70.3`, `Half` dans `site/` et `store-*.md` : aucun.
 
 ## Points d'attention
 1. **Pousser sur `develop` publie le site** : la PR demande l'accord du porteur. La fiche n'est pas publiée par ce ticket.
@@ -169,3 +169,33 @@ Branche `feature/125-site-fiche-triathlon` (partie de `develop` à `71d95e7`, 08
 2. **Texte de la 4e puce** (le mien, à relire par le designer / PO) ; aucun chiffre, ne dit rien du passage automatique à + 50 % ni des fenêtres sans glucides de la course.
 3. **Marge de la fiche** : 34 caractères ; l'ajout « hydratation / ravitaillement » (§ 6, point 8) ne tient plus sans retirer « , et tes triathlons ».
 4. Phrase générale du bloc « Pendant » (« Démarre la séance et pars : Kerozen te rappelle chaque prise. ») : désormais vraie aussi pour un triathlon, sauf pendant natation et transitions (précisé dans le bloc Triathlon).
+
+## Revue + QA (11/12/2026, passe unique)
+Commits relus : `361355f`, `1f95b4f` (partie de `develop` à `71d95e7`). Contrôles refaits avec mes propres scripts (Node, ffprobe / ffmpeg, Chrome sans interface piloté par le protocole DevTools), pas ceux du développeur (absents du worktree).
+
+**Verdict : vert.** Aucun défaut trouvé, rien corrigé dans le site ni dans les textes. Reste à montrer au porteur la capture 8 et les rendus avant fusion (décision 3), puis à obtenir son accord pour pousser (publication du site).
+
+| CA | Vérification | Résultat |
+|---|---|---|
+| CA1 | Symbole `i-tri` identique au ticket ; puce après « Natation », classe `puce` ; à 390 px les 5 puces sur 2 lignes, à 360 px police doublée sur 4 lignes, aucun mot coupé | OK |
+| CA2 | Bloc `#triathlon`, classes `wrap apres` sans `natation`, après `#natation` et avant « Tes produits » ; capture à droite à 1280 px, sous le texte à 360 / 390 px ; texte = fiche (voir CA12) ; `alt` et `srcset` conformes | OK (4e puce remplacée, décision 1 du porteur) |
+| CA3 | Titre, texte, `alt`, `srcset` et `sizes="240px"` de la carte B conformes ; `site/img/capture-8-*` supprimés ; `grep capture-8 site/` : 0 | OK |
+| CA4 | `description` et `og:description` de `index.html`, `description` de `404.html` : texte exact | OK |
+| CA5 | Sans objet (décision 1) : `aide.html` ne cite pas le triathlon | OK |
+| CA6 | 5 pages : aucun `<script>`, aucune ressource externe (CSS sans `@import` ni `url(http…)` ; seuls les liens sortants existants) ; `id` uniques, `aria-labelledby` résolus, `alt` sur chaque `img`, fichiers référencés présents (`srcset` compris) ; `scrollWidth` = largeur de la fenêtre à 360 (police 200 %), 390 et 1280 px sur les 5 pages | OK |
+| CA7 | `site-kerozen.md` : note du 11/12, table des `alt` § 7.2, historique ligne 3 | OK |
+| CA8 | Script : titre **28**, courte **75**, longue **3 966** / 4 000 (détail par ligne identique à celui du § 3, aucun espace insécable) ; 1re ligne et paragraphe TRIATHLON à leur place ; § 1, § 2, en-tête, table des affirmations, § 4 | OK |
+| CA9 | `store-fiche.md` § 6 point 12 ; politique non modifiée par la branche | OK |
+| CA10 | `store-captures.md` : en-tête, ligne 8, ancienne capture 8 retirée, critère 8, accroches (14 / 20, la plus longue reste 21) | OK |
+| CA11 | `kerozen-capture-8.png` 1080 × 1920 rgb24 ; écran entier, bandeau citron / blanc, aucun avertissement visible ; barre d'état : lignes y = 509 à 514 identiques au pixel dans l'écran, liseré gauche / droit identique au-dessus et au-dessous de la bande, jonction invisible à l'agrandissement × 2 | OK |
+| CA12 | Rendus `125-{avant,apres}-{390,1280}-{heros,sports}.png` présents et regardés ; bloc du site = paragraphe TRIATHLON (4 puces identiques, `&nbsp;` ramené à une espace) ; aucun chiffre de dose (motif « nombre + g, mL, mg, %, g/h » : 0) ; « Ironman », « 70.3 », « Half », « Bike Fuel » : 0 | OK |
+
+Images du site (ffprobe) : `capture-sports-*` et `capture-triathlon-*` en PNG 480 × 944 (rgb24), WebP 480 × 944, 720 × 1416, 960 × 1888 ; recadrage regardé (en-tête et bouton citron entiers, pas de barre d'état).
+
+Fidélité à l'appli (relu contre `strings_live_triathlon.xml`, `strings_triathlon.xml`, `strings_engine.xml` et la fiche 085-e) : formats S / M / L / XXL / Libre ; rien pendant la natation, T1 et T2 (`result_tri_nothing_in_swim`, `live_tri_quiet_*`) ; glucides de la nage reportés sur le vélo sans dépasser son plafond (`result_tri_surplus_text`) ; une seule limite de perte, avertissement « bois selon ta soif » (`engine_warning_expected_loss_above_target_triathlon`) ; un appui par sport, « Je pars à vélo », « Je pars courir » (`live_tri_start_*`) ; rappels seulement à vélo et en course (`remindersDuringEffort`). Tutoiement partout.
+
+Remarques (non bloquantes, pas des défauts) :
+1. « jamais pendant la natation » : vrai pour l'usage normal ; seul cas limite, une natation qui dépasse de plus de 50 % sa durée prévue sans appui passe seule au vélo, dont les rappels peuvent alors sonner pendant que l'athlète nage encore (remarque PO déjà notée au 085-e).
+2. Les § « Contexte » et « Points d'attention » 3 de ce ticket décrivent encore l'état d'avant le 085-e (« pas de séance en cours ») ; l'encadré des décisions du porteur prime et rien de ce texte n'est passé dans le site ni dans la fiche.
+3. `confidentialite.html` à 360 px, police 200 % : son tableau déborde de son conteneur (défilement interne), sans défilement horizontal de la page ; antérieur au ticket, non touché.
+4. À valider par le porteur : barre d'état collée (icône « son coupé », batterie en charge 80 %, comme les anciennes captures) ; texte de la 4e puce à relire par le designer / PO.

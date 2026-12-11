@@ -5234,3 +5234,6 @@ Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), e
 ### 148.2 Non vérifié / points ouverts
 - Rendu réel sur Cloudflare Pages (nouveaux noms d’images, donc pas de `?v=` à ajouter) : après fusion, avec l’accord du porteur.
 - Barre d’état de la capture 8 : celle des anciennes captures garde l’icône « son coupé » et la batterie en charge (aucune barre en mode démo dans le dépôt) ; à valider par le porteur.
+
+### 148.3 Revue + QA (11/12/2026)
+Contrôles refaits par la QA (scripts propres : Node pour les textes et le HTML, ffprobe / ffmpeg pour les images, Chrome sans interface par le protocole DevTools pour le rendu) : cas 1 à 13 du § 148.1 confirmés. Longueurs 28 / 75 / 3 966 ; 4 puces identiques site / fiche ; aucune dose, aucun « Ironman / 70.3 / Half / Bike Fuel » ; 5 pages sans défilement horizontal à 360 (police 200 %), 390 et 1280 px ; capture 8 : jonction de la barre d'état uniforme au pixel. Verdict vert, aucun bug ouvert.
