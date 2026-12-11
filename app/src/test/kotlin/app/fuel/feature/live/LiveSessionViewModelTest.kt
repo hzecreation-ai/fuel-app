@@ -6,11 +6,13 @@ import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
+import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.reminders.LiveSessionActions
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.StrictBackgroundReporter
+import app.fuel.testing.TriathlonLiveFixtures
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
@@ -122,7 +124,7 @@ class LiveSessionViewModelTest {
         val (id, firstIntake) = runningWithDueIntake()
         val actions = FailingActions()
         val vm = viewModels.track(
-            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), actions, strictErrors)
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), actions, strictErrors, clock = { now })
         )
         viewModels.launchInBackground { vm.state.collect {} }
         awaitCondition { vm.state.value.current?.status == IntakeStatus.FIRED }
@@ -164,7 +166,9 @@ class LiveSessionViewModelTest {
             intake
         }
         val vm = viewModels.track(
-            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors)
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors, clock = {
+                now
+            })
         )
         viewModels.launchInBackground { vm.state.collect {} }
 
@@ -191,7 +195,9 @@ class LiveSessionViewModelTest {
         val (id, firstIntake) = runningWithDueIntake()
         runBlocking { sessions.setIntakeStatus(firstIntake, IntakeStatus.TAKEN) }
         val vm = viewModels.track(
-            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors)
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors, clock = {
+                now
+            })
         )
         viewModels.launchInBackground { vm.state.collect {} }
         awaitCondition { vm.state.value.active }
@@ -213,7 +219,9 @@ class LiveSessionViewModelTest {
     fun `BUG-155 - a failing cancel is reported under its name and stays on the screen`() {
         val (id, _) = runningWithDueIntake()
         val vm = viewModels.track(
-            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), FailingActions(), strictErrors)
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), FailingActions(), strictErrors, clock = {
+                now
+            })
         )
         var cancelled = false
         vm.cancel { cancelled = true }
@@ -221,5 +229,42 @@ class LiveSessionViewModelTest {
         assertEquals(listOf("live-cancel"), reporter.drain().map { it.first })
         assertTrue(!cancelled)
         assertEquals(SessionStatus.RUNNING, runBlocking { sessions.get(id)!!.status })
+    }
+
+    /**
+     * BUG-221 : « Pris » de l'écran pendant la course, alors qu'une prise du vélo est restée sans réponse : il vise la
+     * prise de la course (prise courante à l'heure de l'appui), jamais celle du vélo.
+     */
+    @Test
+    fun `BUG-221 - Pris during the run targets the run intake, not the bike one left unanswered`() {
+        val min = 60_000L
+        val id = runBlocking {
+            val id = TriathlonLiveFixtures.create(sessions, ProductRepository(db.productDao()))
+            sessions.update(sessions.get(id)!!.copy(status = SessionStatus.RUNNING, startedAt = 0))
+            // Natation au départ, « Je pars à vélo » à 36 min, « Je pars courir » à 60 min.
+            sessions.setSegmentStartedAt(id, 0, 0)
+            sessions.setSegmentStartedAt(id, 2, 36 * min)
+            sessions.setSegmentStartedAt(id, 4, 60 * min)
+            val bike = sessions.getDetails(id)!!.orderedIntakes().first { it.segmentPosition == 2 }
+            sessions.setIntakeStatus(bike.id, IntakeStatus.FIRED, actedAt = null)
+            id
+        }
+        val firstRun = runBlocking { sessions.getDetails(id)!! }.orderedIntakes().first { it.segmentPosition == 4 }
+        val decided = mutableListOf<Long>()
+        val actions = object : LiveSessionActions by StatusActions() {
+            override suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus? {
+                decided += intakeId
+                return null
+            }
+        }
+        val vm = viewModels.track(
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), actions, strictErrors, clock = { 61 * min })
+        )
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition { vm.state.value.triathlon }
+        assertEquals(firstRun.id, vm.state.value.currentAt(61 * min)?.id)
+        vm.taken()
+        awaitCondition { decided.isNotEmpty() }
+        assertEquals(listOf(firstRun.id), decided)
     }
 }

@@ -265,8 +265,8 @@ private fun ActiveContent(
     Chrono(session, ui.paused, nowMs, palette, ui.plannedDurationMs(nowMs))
     // Ticket 085-e : segment en cours d'un triathlon et bouton qui démarre le suivant.
     ui.timeline?.let { TriathlonSegmentBlock(it, session, nowMs, ui.intakes, actions.onNextSegment, palette) }
-    WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), ui.paused)
-    val current = ui.current
+    WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs, ui.currentAt(nowMs)), ui.paused)
+    val current = ui.currentAt(nowMs)
     val cardState = ui.cardState(nowMs)
     // BUG-219 : natation, T1 et T2 d'un triathlon : rien à prendre, la prochaine prise en une ligne, sans Pris / Sauté.
     val quiet = ui.quietSegment(nowMs)

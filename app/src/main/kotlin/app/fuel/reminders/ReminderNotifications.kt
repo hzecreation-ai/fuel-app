@@ -192,7 +192,10 @@ object ReminderNotifications {
             builder.setUsesChronometer(true).setShowWhen(true)
                 .setWhen((session.startedAt ?: nowWallMs) + session.pausedTotalMs)
         }
-        snapshot.current?.let { intake ->
+        // BUG-221 / BUG-222 : prise courante à cette heure (triathlon : jamais celle d'un sport dépassé), sans « Pris » /
+        // « Sauté » en natation, T1 et T2 tant que rien n'est dû, comme l'écran (BUG-219). La notification est refaite
+        // au bouton du sport et toutes les 30 s pour un triathlon (`LiveSessionService`), donc au passage automatique.
+        snapshot.decisionAt(nowWallMs)?.let { intake ->
             builder
                 .addAction(
                     0,

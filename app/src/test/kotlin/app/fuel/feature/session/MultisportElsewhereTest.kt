@@ -188,7 +188,8 @@ class MultisportElsewhereTest {
                     _,
                     _
                 ->
-            }
+            },
+            clock = { 0L }
         )
     )
 

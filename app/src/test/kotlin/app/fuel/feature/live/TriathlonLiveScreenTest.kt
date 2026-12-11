@@ -301,8 +301,8 @@ class TriathlonLiveScreenTest {
 
     /**
      * Recette PO du BUG-219 (QA) : la prise du vélo restée due en T2 n'est, après « Je pars courir », ni déplacée sur la
-     * course ni fusionnée avec la première prise de la course (heures et nombre de prises inchangés). Elle reste en
-     * revanche la carte « À prendre » pendant la course tant qu'on n'y répond pas : BUG-221.
+     * course ni fusionnée avec la première prise de la course (heures et nombre de prises inchangés). Depuis
+     * BUG-221, elle n'est plus la carte « À prendre » pendant la course (`TriathlonDecisionRulesTest`).
      */
     @Test
     fun `QA BUG-219 - bike intake still due after Je pars courir - neither moved nor merged into the run`() {

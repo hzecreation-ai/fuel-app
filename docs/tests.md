@@ -5253,3 +5253,22 @@ Contrôles refaits par la QA (scripts propres : Node pour les textes et le HTML,
 | Q-219-4 | Notification de séance en cours pendant la natation | sondage (test temporaire retiré) | **KO mineur : BUG-222** (`[Pris, Sauté, Pause]`) |
 | Q-220-1 | Aucune écriture du plan sans « Enregistrer le plan » : `replacePlan` seulement depuis `savePlan`, pas d'`onCleared`, pas de sauvegarde automatique ; « Quitter » ⇒ rien en base, réouverture « À composer » × 2 | `grep` ; `TriathlonFuelingDefectsTest`, `TriathlonFuelingScreenTest` (développeur) | OK (pas un défaut) |
 | Q-217-220 | Suite complète JDK 21 `--rerun-tasks` (185 tâches exécutées) + release | Gradle | **verte** : app 2 814 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, `lintDebug`, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+### 149.2 BUG-221 et BUG-222 (11/12/2026, developpeur)
+Règle BUG-221 (chef de projet, dans la ligne du PO « on ne compense pas en course ») : une prise d'un sport restée sans réponse n'est plus la prise « À prendre » dès qu'un sport placé après le sien a commencé (« Je pars courir » ou passage automatique) ; en T2, la prise du vélo due reste répondable (BUG-219). Ni reportée, ni fusionnée, ni marquée : « Non confirmé » à la fin seulement (D3). BUG-222 : la notification suit la règle de l'écran du BUG-219 (`SegmentTimeline.quiet`, partagée). Séance simple inchangée.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| T-221-1 | Rappel du vélo sans réponse, « Je pars courir » à 100 min : carte « Prochaine prise » sur la prise de la course, rien du vélo ; à 125 min, « À prendre » sur la prise de la course, sans « +1 en attente » | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-2 | Passage automatique à la course (vélo à sa limite + 50 %, T2) : la prise de la course remplace celle du vélo | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-3 | T2 : la prise du vélo due garde « À prendre » et « Pris » (écran) et « Pris » de la notification la vise | `TriathlonDecisionRulesTest` | vert (non-régression BUG-219) |
+| T-221-4 | Notification en course : « Prochaine à … · Gel course », « Pris » vise la prise de la course | `TriathlonDecisionRulesTest` | rouge avant, vert après |
+| T-221-5 | Room en mémoire : rappel du vélo parti, « Je pars courir » à 60 min ⇒ « Pris » (notification) sur la prise de la course (avancée de 53 min) ; prise du vélo inchangée (heure, `FIRED`, nombre de prises) ; à l'heure de la course, prise de la course notifiée et visée ; arrêt ⇒ prise du vélo « Non confirmé » (D3) | `TriathlonLiveControllerTest` « BUG-221 - … » | rouge avant, vert après |
+| T-221-6 | « Pris » de l'écran pendant la course vise la prise de la course (ViewModel, horloge de l'appli) | `LiveSessionViewModelTest` « BUG-221 - … » | vert |
+| T-221-7 | Règles pures : `isPassed` (faux en T2, vrai au départ de la course, bouton ou automatique), `currentAt`, `unansweredAt`, état enregistré inchangé | `TriathlonDecisionRulesTest` « pure - … » | vert |
+| T-222-1 | Actions de la notification : natation `[Pause]` ; T1 après natation à sa limite `[Pause]` ; vélo `[Pris, Sauté, Pause]` ; T2 prise du vélo due `[Pris, Sauté, Pause]` ; T2 prise du vélo répondue `[Pause]` ; pause en natation `[Reprendre]` | `TriathlonDecisionRulesTest` | 4 rouges avant (natation, T1, T2 répondue, pause), verts après |
+| T-222-2 | Passage automatique d'un segment : notification refaite au bouton et toutes les 30 s (`LiveSessionService.segmentTick`) | lecture de code | OK (≤ 30 s de retard) |
+| T-NR-1 | Séance simple : notification `[Pris, Sauté, Pause]` sur la plus ancienne prise notifiée ; écran « À prendre » + « +1 en attente » ; `currentAt` / `unansweredAt` = `current` / `unanswered` ; jamais `quietSegment` | `TriathlonDecisionRulesTest` « single session - … », tests existants | vert |
+| T-221-222 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 833 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; `spotlessCheck`, `lintDebug` (aucune remarque sur les fichiers touchés), `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts |
+
+À revérifier sur le S25 : voir « Comment tester » des fiches BUG-221 et BUG-222. Non traité (signalé) : la notification « Prises » du rappel du vélo, si elle reste dans le volet, garde ses propres « Pris » / « Sauté » pour cette prise.

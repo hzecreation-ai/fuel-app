@@ -134,6 +134,38 @@ class SegmentTimeline(val segments: List<LiveSegment>) {
     fun prescribed(intakes: List<ScheduledIntakeEntity>): List<ScheduledIntakeEntity> =
         effective(intakes).filter { it.status != IntakeStatus.PENDING || !isAfterItsSegment(it) }
 
+    /**
+     * BUG-221 : prise d'un segment **dépassé** au temps de séance [elapsedMs] : un sport placé après son segment a déjà
+     * commencé (bouton « Je pars courir » ou passage automatique). En T2, la prise du vélo n'est pas encore dépassée
+     * (BUG-219 : elle peut y être prise) ; dès le départ de la course, elle l'est. Son statut ne change pas : restée sans
+     * réponse, elle passe « Non confirmé » à la fin de la séance (défaut D3), rien de plus.
+     */
+    fun isPassed(intake: ScheduledIntakeEntity, elapsedMs: Long): Boolean {
+        val own = segmentOf(intake)
+        return segments.any { it.sport != null && it.position > own.position && it.startMs <= elapsedMs }
+    }
+
+    /**
+     * BUG-221 (règle du 11/12/2026, avis PO « on ne compense pas en course ») : prise sur laquelle agissent « Pris » /
+     * « Sauté » au temps de séance [elapsedMs] : [ReminderPlan.current] sans les prises d'un segment dépassé
+     * ([isPassed]). Une prise du vélo restée sans réponse n'est donc jamais la prise « À prendre » de la course : elle
+     * n'est ni reportée ni fusionnée avec la première prise de la course, qui s'affiche à son heure.
+     */
+    fun currentIntake(intakes: List<ScheduledIntakeEntity>, elapsedMs: Long): ScheduledIntakeEntity? =
+        ReminderPlan.current(intakes.filterNot { isPassed(it, elapsedMs) })
+
+    /**
+     * BUG-219 / BUG-222 : segment « calme » au temps de séance [elapsedMs] : le segment en cours n'a pas de rappel
+     * (natation, T1, T2) et la prise courante [current] n'est pas due (ni notifiée, ni à son heure). Ni « Pris » ni
+     * « Sauté » alors, à l'écran comme dans la notification ; une prise due reste répondable.
+     */
+    fun quiet(elapsedMs: Long, current: ScheduledIntakeEntity?): Boolean {
+        if (current(elapsedMs).remindersDuringEffort) return false
+        val due = current != null &&
+            (current.status == IntakeStatus.FIRED || current.plannedOffsetSec * MS_PER_SECOND <= elapsedMs)
+        return !due
+    }
+
     /** Prise (à son heure effective) tombée après la fin effective de son segment. */
     private fun isAfterItsSegment(effectiveIntake: ScheduledIntakeEntity): Boolean =
         effectiveIntake.plannedOffsetSec * MS_PER_SECOND > segmentOf(effectiveIntake).endMs

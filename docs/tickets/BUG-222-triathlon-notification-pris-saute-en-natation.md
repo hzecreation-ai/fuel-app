@@ -1,6 +1,6 @@
 # BUG-222 — Triathlon en cours : la notification garde « Pris » / « Sauté » pendant la natation et les transitions
 
-- **Statut** : Ouvert (trouvé le 11/12/2026 en revue + QA de BUG-219)
+- **Statut** : En revue (trouvé le 11/12/2026 en revue + QA de BUG-219 ; corrigé le 11/12/2026 sur la branche `fix/217-220-triathlon-petits-defauts`)
 - **Gravité** : mineure (même risque d'appui involontaire que BUG-219, sur l'écran de verrouillage)
 - **Tickets liés** : 085-e, BUG-219
 
@@ -25,3 +25,23 @@ PROBE3 actions=[Pris, Sauté, Pause]
 
 ## Piste
 Même règle que `quietSegment` dans `buildLive` : pas d'actions de prise si le triathlon est dans un segment sans rappel et que la prise courante n'est pas due (`FIRED` ou heure atteinte). La notification est reconstruite au changement de segment (`publish` au bouton) ; vérifier qu'elle l'est aussi au passage automatique d'un segment, sinon les actions réapparaîtraient en retard. Test : actions de la notification en natation, en T1, sur le vélo et en T2 avec une prise due.
+
+## Correction
+- Règle commune à l'écran et à la notification : `SegmentTimeline.quiet(elapsedMs, current)` : vrai quand le segment en cours n'a pas de rappel (natation, T1, T2) et que la prise courante n'est pas due (ni `FIRED`, ni à son heure). `LiveSessionUi.quietSegment` (BUG-219) s'en sert désormais, sans changement de comportement.
+- `LiveSnapshot.decisionAt(nowWallMs)` : prise visée par « Pris » / « Sauté », `null` dans un segment calme ; `ReminderNotifications.buildLive` n'ajoute ces actions que si elle existe. « Pause » / « Reprendre » restent toujours.
+- Passage automatique d'un segment : la notification d'un triathlon est refaite toutes les 30 s (`LiveSessionService.segmentTick`, ticket 085-e) en plus du bouton, donc les actions apparaissent ou disparaissent au plus 30 s après le changement de segment.
+- Séance simple inchangée (`decisionAt` = prise courante).
+
+## Tests
+- `TriathlonDecisionRulesTest` (Robolectric) : actions de la notification en natation (12 min) `[Pause]` ; en T1 après une natation à sa limite `[Pause]` ; sur le vélo `[Pris, Sauté, Pause]` (prise du vélo) ; en T2 avec une prise du vélo due `[Pris, Sauté, Pause]` ; en T2, prise du vélo répondue `[Pause]` ; en pause pendant la natation `[Reprendre]` ; règle pure `quiet`.
+- Reproduction : sur le code d'avant, 4 tests rouges (natation, T1, T2 répondue, pause : `[Pris, Sauté, …]`) ; verts après.
+- Non-régression séance simple : `[Pris, Sauté, Pause]` sur la plus ancienne prise notifiée.
+
+## Comment tester
+- `./gradlew :app:testDebugUnitTest --tests '*TriathlonDecisionRulesTest'`
+- Sur le S25 : triathlon M démarré ; pendant la natation, volet et écran de verrouillage : seulement « Pause » ; après « Je pars à vélo » : « Pris », « Sauté », « Pause » ; en T2 (vélo dépassé de 50 % sans appui, prises du vélo répondues) : seulement « Pause » ; en T2 avec un rappel du vélo laissé sans réponse : « Pris » / « Sauté » sur cette prise. Séance vélo simple inchangée.
+
+## Fichiers modifiés
+- `app/src/main/kotlin/app/fuel/reminders/SegmentTimeline.kt`, `LiveSessionController.kt` (`LiveSnapshot.decisionAt`), `ReminderNotifications.kt`
+- `app/src/main/kotlin/app/fuel/feature/live/LiveSessionModel.kt` (`quietSegment` sur la règle commune)
+- Tests : `TriathlonDecisionRulesTest.kt` (nouveau)

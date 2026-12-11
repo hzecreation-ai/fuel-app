@@ -1,6 +1,6 @@
 # BUG-221 — Triathlon en cours : une prise du vélo restée sans réponse reste « À prendre » pendant toute la course
 
-- **Statut** : Ouvert (trouvé le 11/12/2026 en revue + QA de BUG-217 à BUG-220, point de recette du PO sur BUG-219)
+- **Statut** : En revue (trouvé le 11/12/2026 en revue + QA de BUG-217 à BUG-220, point de recette du PO sur BUG-219 ; corrigé le 11/12/2026 sur la branche `fix/217-220-triathlon-petits-defauts`)
 - **Gravité** : mineure (aucune quantité ajoutée ni déplacée, mais la prise du vélo est encore prescrite en course et masque la première prise de la course)
 - **Tickets liés** : 085-e (séance en cours d'un triathlon), BUG-219 ; avis PO `docs/revues/2026-12-11-bug217-219-po.md` § 2
 
@@ -31,3 +31,31 @@ PROBE taken=1                                 (bouton « Pris » affiché, pour 
 
 ## Piste (à trancher par le PO / le développeur)
 Au départ de la course (bouton ou passage automatique), clore les prises du vélo encore `FIRED` comme non confirmées (`MISSED`, comme une prise manquée : « ne rattrape pas ») ou les sortir de la prise courante. Rien en natation ni en transition (D3). Ajouter un test contrôleur (Room en mémoire) : rappel du vélo parti sans réponse, « Je pars courir », la carte montre la prise de la course à son heure.
+
+## Règle retenue (chef de projet, 11/12/2026, dans la ligne du PO : « on ne compense pas en course »)
+Une prise d'un sport restée sans réponse cesse d'être la prise « À prendre » dès qu'un sport placé après le sien a commencé : après « Je pars courir » ou le passage automatique à la course, l'écran et la notification montrent la prise de la course, jamais une prise du vélo. En T2, la prise du vélo due reste répondable (choix du BUG-219). La prise du vélo n'est **ni reportée, ni fusionnée, ni marquée** : elle garde son heure et son statut (`FIRED`), et passe « Non confirmé » à la fin de la séance par la règle existante (D3). Séance simple inchangée (`ReminderPlan.current` garde son comportement).
+
+## Correction
+- `SegmentTimeline.isPassed(intake, elapsedMs)` : prise d'un segment dépassé (un sport placé après son segment a commencé : bouton ou passage automatique). `SegmentTimeline.currentIntake(intakes, elapsedMs)` : `ReminderPlan.current` sans ces prises.
+- Écran : `LiveSessionUi.currentAt(nowMs)` et `unansweredAt(nowMs)` (pas de « +1 en attente » pour la prise du vélo pendant la course) ; `cardState`, `quietSegment`, la carte, les boutons et la frise s'en servent. Séance simple : identiques à `current` / `unanswered`.
+- « Pris » / « Sauté » de l'écran : le ViewModel prend la prise courante à l'heure de l'appui (`currentAt(clock())`, horloge de l'appli passée par `LiveGraph`).
+- Notification : `LiveSnapshot.currentAt(nowWallMs)` ; « Prochaine à … » (`nextReminder`) saute aussi les prises d'un sport dépassé. La notification d'un triathlon est refaite au bouton et toutes les 30 s (`LiveSessionService.segmentTick`), donc aussi au passage automatique.
+- Aucun changement en base : statuts, heures et nombre de prises inchangés.
+- Non traité (hors périmètre, à décider si besoin) : la notification « Prises » du rappel du vélo, si elle est encore dans le volet, garde ses propres actions « Pris » / « Sauté » pour cette prise (réponse toujours possible, comme avant).
+
+## Tests
+- `TriathlonDecisionRulesTest` (Robolectric) : après « Je pars courir », carte « Prochaine prise » sur la prise de la course, aucune trace de la prise du vélo ; à 125 min, carte « À prendre » de la course, sans « +1 en attente » ; passage automatique à la course : idem ; T2 : la prise du vélo due garde sa carte et « Pris » ; notification en course : « Prochaine à … · Gel course », « Pris » vise la prise de la course ; en T2, « Pris » vise la prise du vélo ; règles pures `isPassed`, `currentAt`, `unansweredAt`, état enregistré inchangé.
+- `TriathlonLiveControllerTest` « BUG-221 - bike reminder left unanswered then Je pars courir… » (Room en mémoire) : rappel du vélo parti sans réponse, « Je pars courir » à 60 min, « Pris » de la notification vise la prise de la course (avancée de 53 min), prise du vélo inchangée (heure, statut, nombre de prises) ; à l'heure de la course, la prise de la course est notifiée et visée ; à l'arrêt, la prise du vélo passe « Non confirmé » (D3).
+- `LiveSessionViewModelTest` « BUG-221 - Pris during the run… » : « Pris » de l'écran pendant la course vise la prise de la course.
+- Reproduction : sur le code d'avant, 5 tests BUG-221 rouges (écran × 3, notification, contrôleur) ; verts après.
+- Non-régression séance simple : `currentAt` / `unansweredAt` = `current` / `unanswered`, carte « À prendre » de la plus ancienne et « +1 en attente » ; tests existants (`LiveSessionModelTest`, `LiveSessionViewModelTest`, `LiveDueCardScreenTest`…).
+
+## Comment tester
+- `./gradlew :app:testDebugUnitTest --tests '*TriathlonDecisionRulesTest' --tests '*TriathlonLiveControllerTest' --tests '*LiveSessionViewModelTest'`
+- Sur le S25 : triathlon M démarré, « Je pars à vélo » ; laisser partir le premier rappel du vélo sans répondre ; « Je pars courir » : la carte annonce la prise de la course (« Prochaine prise dans … »), plus la prise du vélo ; la notification aussi (« Prochaine à … », « Pris » sans effet sur la prise du vélo) ; à l'heure de la prise de la course, « À prendre » sur celle-ci. En T2 (avant « Je pars courir »), la prise du vélo due reste « À prendre ». À la fin, la prise du vélo apparaît « Non confirmé » dans l'historique.
+
+## Fichiers modifiés
+- `app/src/main/kotlin/app/fuel/reminders/SegmentTimeline.kt`, `LiveSessionController.kt` (`LiveSnapshot`), `ReminderNotifications.kt`
+- `app/src/main/kotlin/app/fuel/feature/live/LiveSessionModel.kt`, `LiveSessionScreen.kt`, `NextIntakeCard.kt`, `WavyTimelineModel.kt`, `LiveSessionViewModel.kt`
+- `app/src/main/kotlin/app/fuel/navigation/LiveGraph.kt` (horloge passée au ViewModel)
+- Tests : `TriathlonDecisionRulesTest.kt` (nouveau), `TriathlonLiveControllerTest.kt`, `LiveSessionViewModelTest.kt`, commentaire de `TriathlonLiveScreenTest.kt` ; horloge désormais obligatoire du ViewModel (garde-fou de l’horloge commune, ticket 100) passée dans `OfflineJourneyTest.kt` et `MultisportElsewhereTest.kt`

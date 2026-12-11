@@ -39,6 +39,7 @@ data class LiveDecision(val intakeId: Long, val status: IntakeStatus, val previo
  * @param backgroundErrors gestionnaire commun des erreurs de fond (`AppContainer.backgroundErrors`, ADR 007).
  * @param degraded vrai si les rappels risquent d'être en retard (autorisation d'alarme exacte ou notifications
  * refusées) ; relu à chaque chargement.
+ * @param clock heure murale (ms) : celle de l'écran (`AppContainer.clock`), pour la prise courante d'un triathlon.
  */
 class LiveSessionViewModel(
     private val sessionId: Long,
@@ -46,7 +47,8 @@ class LiveSessionViewModel(
     profileRepository: ProfileRepository,
     private val actions: LiveSessionActions,
     private val backgroundErrors: CoroutineExceptionHandler,
-    private val degraded: () -> Boolean = { false }
+    private val degraded: () -> Boolean = { false },
+    private val clock: () -> Long
 ) : ViewModel() {
     val state: StateFlow<LiveSessionUi> = combine(
         sessionRepository.details(sessionId),
@@ -106,7 +108,8 @@ class LiveSessionViewModel(
     fun skipped() = decide(IntakeStatus.SKIPPED)
 
     private fun decide(status: IntakeStatus) {
-        val intake = state.value.current ?: return
+        // BUG-221 : prise courante à l'heure de l'appui (triathlon : jamais une prise d'un sport dépassé).
+        val intake = state.value.currentAt(clock()) ?: return
         viewModelScope.launch(action("live-decide")) {
             val previous = actions.decide(sessionId, intake.id, status) ?: return@launch
             _decision.value = LiveDecision(intake.id, status, previous, intake.label)
