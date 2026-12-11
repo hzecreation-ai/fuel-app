@@ -5,12 +5,12 @@
 /* ==========================================================================
    BASCULE GOOGLE PLAY : réglage à changer le jour où la fiche est publique.
    - Fiche pas encore publique (aujourd'hui) : la première règle est active, les
-     boutons affichent « Bientôt sur Google Play » et ne sont pas des liens.
+     boutons affichent « Deviens testeur » et mènent à testeur.html (test fermé).
    - Fiche publique : mettre la première règle en commentaire et activer la seconde.
    L'adresse de la fiche est écrite une seule fois, dans le fichier _redirects
    (/google-play -> fiche Play Store), en commentaire jusqu'à la publication : le
    décommenter le même jour, et incrémenter la version (css/site.css?v=N) dans les
-   5 pages. Procédure complète : docs/site.md du dépôt.
+   6 pages. Procédure complète : docs/site.md du dépôt.
    ========================================================================== */
 .gp-live { display: none !important; }
 /* .gp-soon { display: none !important; } */
@@ -435,11 +435,18 @@ section[id], div[id] { scroll-margin-top: calc(var(--barre) + 16px); }
 .texte th { color: var(--texte-2); font-weight: 700; }
 .texte a { overflow-wrap: anywhere; }
 .aide-liste { margin-top: 16px; display: grid; gap: 4px; }
-.aide-liste > div { background: var(--carte); border-radius: 8px; padding: 18px 20px; }
-.aide-liste > div:first-child { border-radius: 24px 24px 8px 8px; }
-.aide-liste > div:last-child { border-radius: 8px 8px 24px 24px; }
+.aide-liste > div, .aide-liste > li { background: var(--carte); border-radius: 8px; padding: 18px 20px; }
+.aide-liste > :first-child { border-radius: 24px 24px 8px 8px; }
+.aide-liste > :last-child { border-radius: 8px 8px 24px 24px; }
 .aide-liste dt { font-weight: 700; }
 .aide-liste dd { margin-top: 6px; color: var(--texte-2); }
+/* Page testeur : étapes numérotées (liste ordonnée, numéro affiché par un compteur), un bouton par étape. */
+.texte .etapes-testeur { counter-reset: etape; }
+.texte .etapes-testeur > li { margin-top: 0; counter-increment: etape; }
+.etapes-testeur h2 { font-size: 1.125rem; line-height: 1.33; margin-top: 0; }
+.etapes-testeur h2::before { content: counter(etape) ". "; color: var(--citron); }
+.etapes-testeur p { color: var(--texte-2); }
+.etapes-testeur .btn { margin-top: 16px; }
 .aide-sante { margin-top: 32px !important; color: var(--texte-2); }
 .introuvable { text-align: center; padding-top: 48px; }
 .introuvable .forme-grande { width: 140px; height: 154px; margin: 0 auto 32px; color: var(--tonal); }
