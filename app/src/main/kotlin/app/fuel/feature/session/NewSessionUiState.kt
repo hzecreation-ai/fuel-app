@@ -93,7 +93,9 @@ data class NewSessionUiState(
     val edit: SessionEditUi = SessionEditUi(),
     val pristineForm: SessionForm? = null,
     /** Triathlon (ticket 085-d1) : saisie, résultat et enregistrement ; `null` pour une séance simple. */
-    val triathlon: TriathlonUi? = null
+    val triathlon: TriathlonUi? = null,
+    /** Saisie d'un triathlon quittée pour un sport simple (085-d4) : restituée si l'on revient sur « Triathlon ». */
+    val parkedTriathlon: TriathlonForm? = null
 ) {
     val hasFtp: Boolean get() = profile.ftpW != null
 

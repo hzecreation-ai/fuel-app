@@ -57,6 +57,8 @@ import app.fuel.ui.theme.LocalFuelPalette
 
 /** Actions de la saisie d'un triathlon (vides : écran en lecture, aperçus). */
 data class TriathlonActions(
+    /** Tuile « Triathlon » du groupe Sport (ticket 085-d4). */
+    val onSelect: () -> Unit = {},
     val onFormat: (TriathlonPreset?) -> Unit = {},
     val onToggle: (MultisportLeg) -> Unit = {},
     val onLeg: (MultisportLeg, (TriathlonLegForm) -> TriathlonLegForm) -> Unit = { _, _ -> },

@@ -31,8 +31,8 @@ import kotlinx.coroutines.flow.update
  * restent dans [NewSessionUiState.form] (saisis une fois), dont la durée suit le total du triathlon (fenêtre de la
  * prévision : départ → fin du dernier segment, maquette § 1.5).
  *
- * Aucune tuile « Triathlon » en production avant le 085-d4 : [enter] n'est appelé que par les tests ; une séance
- * `MULTISPORT` enregistrée s'ouvre par [formsOf] (modification, « Voir les conseils »).
+ * Nouvelle saisie par la tuile « Triathlon » du groupe Sport ([enter], ticket 085-d4) ; une séance `MULTISPORT`
+ * enregistrée s'ouvre par [formsOf] (modification, « Voir les conseils »).
  */
 internal class TriathlonController(
     private val state: MutableStateFlow<NewSessionUiState>,
@@ -46,33 +46,51 @@ internal class TriathlonController(
     private val hasFtp: Boolean get() = state.value.hasFtp
 
     /**
-     * Passe le parcours en triathlon : aucun format choisi, rien de calculé. Refusé en modification et pour une séance
-     * simple déjà enregistrée (on ne passe jamais d'une forme à l'autre, maquette § 1.1, architecte § 7).
+     * Passe le parcours en triathlon (tuile « Triathlon », ticket 085-d4) : aucun format choisi, rien de calculé.
+     * Refusé en modification et pour une séance simple déjà enregistrée (on ne passe jamais d'une forme à l'autre,
+     * maquette § 1.1, architecte § 7). Revenir sur « Triathlon » dans la même saisie restitue ce qui avait été saisi
+     * (exigence du PO, point 5 du 085-d1) ; le résultat, lui, n'est pas gardé : il faut recalculer.
      */
     fun enter(): Boolean {
         val current = state.value
         if (current.triathlon != null) return true
         if (current.edit.editing || current.savedRecord != null || current.calculating) return false
+        val parked = current.parkedTriathlon
         state.update {
             it.copy(
-                triathlon = TriathlonUi(),
+                // Référence vierge : une saisie restituée compte comme modifiée (quitter l'écran la protège).
+                triathlon = TriathlonUi(form = parked ?: TriathlonForm(), pristine = TriathlonForm()),
+                parkedTriathlon = null,
                 calculation = null,
                 engineErrors = emptyList(),
                 showErrors = false,
                 firstErrorField = null,
                 // Formulaire commun : départ et météo de l'air (le vélo est le segment principal, ADR 014 § 1).
-                form = it.form?.withSport(Sport.CYCLING, it.hasFtp)?.withDuration(null)
+                form = it.form?.withSport(Sport.CYCLING, it.hasFtp)
+                    ?.withDuration(parked?.let { tri -> tri.legs.totalMinutes.takeIf { tri.formatChosen } })
             )
         }
         persist()
         return true
     }
 
-    /** Revient à une séance simple (choix d'un sport) : seulement pour un triathlon jamais enregistré. */
+    /**
+     * Revient à une séance simple (choix d'un sport) : seulement pour un triathlon jamais enregistré. La saisie est mise
+     * de côté pour [enter] ; aucun résultat de triathlon ne reste affiché ni enregistrable (085-d4).
+     */
     fun leave(): Boolean {
-        val tri = state.value.triathlon ?: return true
-        if (state.value.edit.editing || tri.savedRecord != null) return false
-        state.update { it.copy(triathlon = null, step = SessionStep.FORM) }
+        val current = state.value
+        val tri = current.triathlon ?: return true
+        if (current.edit.editing || tri.savedRecord != null || current.calculating) return false
+        state.update {
+            it.copy(
+                triathlon = null,
+                parkedTriathlon = tri.form.copy(expanded = null),
+                step = SessionStep.FORM,
+                // La durée suivait le total du triathlon : la séance simple repart d'une durée à saisir.
+                form = it.form?.withDuration(null)
+            )
+        }
         persist()
         return true
     }

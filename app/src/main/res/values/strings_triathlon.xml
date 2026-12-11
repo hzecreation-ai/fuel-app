@@ -7,6 +7,8 @@
 <resources>
     <string name="sport_triathlon">Triathlon</string>
     <string name="session_triathlon_subtitle">Natation, vélo, course</string>
+    <string name="session_triathlon_locked_to_single">Pour passer d\'un triathlon à une séance simple, crée une nouvelle séance.</string>
+    <string name="session_triathlon_locked_to_multi">Pour faire un triathlon, crée une nouvelle séance.</string>
 
     <!-- Saisie -->
     <string name="session_tri_format">Format</string>

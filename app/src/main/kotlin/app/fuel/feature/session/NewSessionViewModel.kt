@@ -187,6 +187,7 @@ class NewSessionViewModel(
                         savedRecord = savedState.get<String>(KEY_TRIATHLON_RECORD)?.let(::decodeTriathlonRecord)
                     )
                 },
+                parkedTriathlon = savedState.get<String>(KEY_TRIATHLON_PARKED)?.let(::decodeTriathlon),
                 pristineForm = savedState.get<String>(KEY_PRISTINE)?.let(::decodeForm) ?: form,
                 openedOnResult = savedState.get<Boolean>(KEY_OPENED_ON_RESULT) == true,
                 autoCalculating = false,
@@ -373,6 +374,8 @@ class NewSessionViewModel(
             tri?.pristine?.let { PersistenceJson.encodeToString(TriathlonForm.serializer(), it) }
         savedState[KEY_TRIATHLON_RECORD] =
             tri?.savedRecord?.let { PersistenceJson.encodeToString(SavedTriathlonRecord.serializer(), it) }
+        savedState[KEY_TRIATHLON_PARKED] =
+            state.parkedTriathlon?.let { PersistenceJson.encodeToString(TriathlonForm.serializer(), it) }
         savedState[KEY_SCHEDULE_RESET] = state.edit.scheduleReset
         savedState[KEY_CONFIRM_RESET] = state.edit.confirmScheduleReset
         savedState[KEY_CONFIRM_DELETE] = state.edit.confirmDelete
@@ -399,7 +402,7 @@ class NewSessionViewModel(
     }
 
     // -----------------------------------------------------------------------------------------------------
-    // Triathlon (ticket 085-d1) : [TriathlonController]. Aucune tuile en production avant le 085-d4.
+    // Triathlon (ticket 085-d1) : [TriathlonController], ouvert par la tuile « Triathlon » (ticket 085-d4).
     // -----------------------------------------------------------------------------------------------------
 
     /** Passe en triathlon ; `false` en modification ou si une séance simple est déjà enregistrée depuis ce parcours. */
@@ -724,6 +727,7 @@ class NewSessionViewModel(
         const val KEY_TRIATHLON = "new_session_triathlon"
         const val KEY_TRIATHLON_PRISTINE = "new_session_triathlon_pristine"
         const val KEY_TRIATHLON_RECORD = "new_session_triathlon_record"
+        const val KEY_TRIATHLON_PARKED = "new_session_triathlon_parked"
     }
 }
 
