@@ -19,7 +19,7 @@ Le triathlon arrive dans Kerozen.
 - Séance en cours : double appui sans effet la première minute d'un sport ; une prise du vélo restée sans réponse ne cache plus celle de la course ; notification à jour après une relance de l'appli par Android.
 
 ### À savoir
-- Les valeurs du triathlon (et de la natation) sont des choix prudents du projet, en cours de relecture par un diététicien du sport.
+- Les valeurs du triathlon (et de la natation) sont des choix prudents du projet ; elles restent à faire relire par un diététicien du sport.
 
 ## 1.0.0 — versionCode 1 (première version publiée)
 
