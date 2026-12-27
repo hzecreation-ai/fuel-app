@@ -163,7 +163,7 @@ D'où viennent les messages (tous validés pour la fiche Play Store) :
 
 | Titre | Texte |
 |---|---|
-| Rappel de départ | « À l’heure prévue, une notification « Démarrer » sur ton téléphone ou ta montre : la séance démarre sans ouvrir l’appli. » |
+| Rappel de départ | « À l’heure prévue, une notification « Démarrer » sur ton téléphone ou ta montre : tu peux démarrer la séance sans ouvrir l’appli. » (formulation du porteur, 27/12/2026 : rien ne démarre tout seul) |
 | Gros chiffres sur fond noir | « Chrono et compte à rebours lisibles d’un coup d’œil, même en plein soleil. » |
 | Quoi prendre, et quand | « Le compte à rebours de la prochaine prise, avec ce qu’il faut prendre. » |
 | « Pris » ou « Sauté » | « Deux grands boutons, utilisables avec des gants. » |
