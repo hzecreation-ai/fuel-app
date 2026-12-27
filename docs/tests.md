@@ -5306,3 +5306,35 @@ Relance du service par Android (`START_STICKY`, intent nul, nouveau processus, �
 | Q-223-2 | Triathlon relancé puis service détruit (séance en cours) ⇒ `onDestroy` retire `segmentTick` | `LiveSessionServiceRestartTest` | OK |
 | Q-223-3 | État `null` service en marche (relecture sans publication) ⇒ attente sans rien publier, un seul passage en attente ≤ 30 s | `LiveSessionServiceRestartTest` | OK (boucle à 30 s assumée, sans wakelock) |
 | Q-223 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 844 (201 ignorés), data 247 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+## 150. Rappel de départ (ticket 126) — revue + QA
+### 150.1 Cas de test (27/12/2026, qa)
+Tests du développeur : `DepartureRemindersTest` (27), `DepartureScheduleTest` (8), `DepartureTextsTest` (3), `DepartureWiringTest` (4), `PlannedSessionReadinessTest` (5), `SettingsJScreensTest` et `SettingsMenuTest` (126), `ScheduleScreenTest` (126) ; `data` : `DepartureCandidatesTest` (2), `BackupFormatTest`, `ProfileRepositoryTest`. Ajoutés par la QA : `DepartureQaTest` (11).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-126-1 | Recalcul sans alarme 1 s avant 8:00 (ouverture de l'appli) : rien d'affiché, alarme toujours à 8:00, notification sonore à 8:00 | `DepartureQaTest` « a recalculation one second before the planned time… » | **KO avant** (notification silencieuse, alarme à 8:05), corrigé, vert |
+| Q-126-2 | Recalcul sans alarme 1 s avant une relance : la relance n'est pas sautée | `DepartureQaTest` « …before a relaunch… » | **KO avant**, corrigé, vert |
+| Q-126-3 | Alarme exacte 500 ms en avance : une seule sonnerie par relance | `DepartureQaTest` | vert |
+| Q-126-4 | Restauration d'une sauvegarde : l'observateur remet l'alarme ; réglage coupé exporté puis restauré ⇒ alarme retirée (CA2, CA12) | `DepartureQaTest` | vert |
+| Q-126-5 | Notifications de l'appli coupées dans Android ⇒ aucune alarme ; rallumées ⇒ alarme (CA10) | `DepartureQaTest` | vert |
+| Q-126-6 | `PendingIntent` de l'alarme, des 3 actions et du balayage : immuables, diffusions, distincts par séance et par action ; récepteur non exporté | `DepartureQaTest` | vert |
+| Q-126-7 | Notification : `VISIBILITY_PUBLIC`, `CATEGORY_REMINDER`, ni permanente ni « alerte une fois », retrait système à H+65, canal haute importance public ; une seule notification après relance | `DepartureQaTest` | vert |
+| Q-126-8 | Séance de 40 min, vrai planificateur : H puis H+5 … H+40 (8 relances), puis retirée (CA6) | `DepartureQaTest` | vert |
+| Q-126-9 | « Dans 5 min » périmé d'une séance déplacée : sans effet sur le nouveau rappel | `DepartureQaTest` | vert |
+| Q-126-10 | Balayage signalé après la fin (retrait système) : mémoire, alarme et notification inchangées | `DepartureQaTest` | vert |
+| Q-126-11 | Erreur « Séance non démarrée » : sans action, sans son ni vibration, ouvre `MainActivity` (D126-5) | `DepartureQaTest` | vert |
+| Q-126-12 | Deux séances 8:00 et 8:30, aucun appui : la 2e n'est notifiée qu'à 9:05 | sondage (test temporaire retiré) | **constat mineur** (ticket, Q126-2, à trancher) |
+| Q-126-13 | Textes contre la maquette § 3 : tutoiement, espaces insécables `5 min`, `1 h`, ≤ 40 caractères en 24 h et 12 h | lecture + `DepartureTextsTest` | OK |
+| Q-126-14 | Code du prototype 126-a absent du livrable | `grep` | OK |
+| Q-126-15 | Suite `spotlessCheck :app:assembleDebug :app:compileReleaseKotlin :app:lintDebug :app:testDebugUnitTest` | Gradle | **verte** : app 2 905 (201 ignorés), 0 échec ; `data` : 19 échecs JCE (`SecretStore*`, `IntervalsAccountOAuthTest`), identiques sur `develop` |
+
+### 150.2 Essais manuels (ADR 015 § 6, à faire par le porteur : 126-f)
+**Non vérifié sur appareil** au 27/12/2026 (version réelle) :
+- G1 : S25 verrouillé et volet déplié (capture sans ellipse des 3 libellés, clair et sombre) ; 265S hors activité et pendant une activité ; Edge 1030 (limite connue : rien reçu avec le prototype).
+- G2 : revibration de la montre à chaque relance (même identifiant) ; son et vibration du téléphone atténués ou non (« cooldown »).
+- G3 : « Démarrer », « Dans 5 min », « Ne plus rappeler » depuis la 265S, téléphone verrouillé en poche ; service « Séance en cours » démarré ; « C'est parti · 1re prise à … » au poignet, retiré après 2 min.
+- G4 : alarme posée la veille, téléphone écran éteint toute la nuit (Doze) : retard du départ et des relances.
+- G5 : actions depuis l'écran verrouillé avec des gants (déverrouillage demandé ?).
+- G6 : balayage téléphone et « Ignorer » montre : la relance suivante revient.
+- Interrupteur coupé pendant les relances ; changement d'heure manuel ; redémarrage du téléphone pendant les relances (notification remise sans son, relance suivante sonore).

@@ -215,3 +215,47 @@ Branche `feature/126-rappel-depart`, un commit par lot. Sources : décision du p
 
 **Non vérifié sur appareil** : 126-f (essai complet S25 + Forerunner 265S + Edge 1030, version réelle) reste à faire par le porteur avant la PR.
 
+## Revue + QA (qa, 27/12/2026)
+Branche `qa/126-rappel-depart` (base `feature/126-rappel-depart` 32bf8ee6). Détail des cas : `docs/tests.md` § 150.
+
+**Verdict : vert** pour le code (revue + QA), **sous réserve de l'essai 126-f sur appareil**, non fait : CA11 (version réelle sur la 265S et l'Edge), CA15 et D126-2 / D126-10 (captures S25 clair et sombre, nuit écran éteint) restent **non vérifiés sur appareil**. Aucun défaut bloquant ; un défaut mineur corrigé, les autres remarques sont mineures ou à trancher (ci-dessous).
+
+**Suite Gradle** (`spotlessCheck :app:assembleDebug :app:compileReleaseKotlin :app:lintDebug :app:testDebugUnitTest`) : **verte**, app 2 905 tests (201 ignorés), 0 échec (2 894 avant la QA + 11 ajoutés). `:data:testDebugUnitTest` : 251 tests, 19 échecs (`IntervalsAccountOAuthTest` 12, `SecretStoreTest` 5, `SecretStoreQaTest` 2 : `javax.crypto.JarVerifier`, JCE du poste) ; **les mêmes 19 échouent sur `develop`** (7aa3b54f, worktree temporaire, `app.fuel.data.secrets.*` : 22 tests, 19 échecs), fichiers non touchés par le ticket ; les tests 126 de `data` sont verts (`DepartureCandidatesTest` 2, `BackupFormatTest` 21, `ProfileRepositoryTest` 13).
+
+**Revue de code** :
+- Alarme : `RTC_WAKEUP` exacte à l'heure prévue, relances `ELAPSED_REALTIME_WAKEUP`, repli `setWindow` sans l'autorisation, une seule alarme (`fuel://departure`). OK.
+- `PendingIntent` : tous `FLAG_IMMUTABLE` ; actions et balayage distincts par séance, heure prévue et action (`fuel://departure/{id}/{heure}/{action}`) ; récepteurs `AlarmReceiver`, `NotificationActionReceiver` et `BootReceiver` **non exportés**. OK (test ajouté).
+- Relances et fin : H, H+5 … H+60, retrait à H+65 ; séance de 40 min : H+40 ; « Dans 5 min » ne repousse pas la limite. OK.
+- Concurrence : `sync`, `start`, `snooze`, `stop` sous le même `Mutex` ; `clearAll` sous le verrou du contrôleur seulement, sans conséquence (la mémoire réécrite ne vise que des séances effacées). « Démarrer » alors qu'une autre séance tourne : rien ne démarre, « Séance non démarrée ». Séance supprimée ou devenue « à recalculer » avec la notification affichée : l'observateur la retire ; un appui tardif échoue proprement. OK.
+- Redémarrage, mise à jour, heure, fuseau, autorisation des alarmes, ouverture de l'appli, restauration : `sync()` partout ; fuseau lu à chaque appel (`SystemZoneClock`). OK.
+- Réglage coupé : alarme et notification retirées, relance oubliée ; rallumé : reprogrammé. OK.
+- Rien ne démarre tout seul : un seul appel `live.start` dans le code du rappel, depuis `ACTION_DEPARTURE_START`. OK.
+- Aucun code du prototype 126-a dans le livrable (`FuelDeparture`, `DepartureTestActivity`, `departure_test` absents ; `app/src/debug` ne contient que des ressources). OK.
+- ADR 015 respectée, hors écarts déclarés (avis ci-dessous).
+
+**Défaut corrigé** (commit sur `qa/126-rappel-depart`) :
+- **Q126-1 (mineur)** — `DepartureCycle.phaseAt` appliquait la tolérance de 2 s d'une alarme exacte en avance à **tout** recalcul. Un recalcul sans alarme (ouverture de l'appli, écriture en base) dans les 2 s avant 8:00 affichait la notification **sans son** (groupe « silent ») et déplaçait l'alarme à 8:05 : le rappel de 8:00 ne sonnait pas. Même chose 2 s avant une relance : la relance était sautée. Sondé avant correction (recalcul à 7:59:59 ⇒ notification silencieuse affichée, alarme à H+5). Correction : la tolérance ne vaut qu'au tir de l'alarme (`DepartureReminders.syncLocked`, paramètre `tolerance` de `phaseAt` / `nextAlertAfter`). Tests : `DepartureQaTest` « a recalculation one second before… » (× 2) et « an exact alarm a little early still rings once ».
+
+**Remarques mineures, non corrigées (aucune ne bloque)** :
+- **Q126-2 — deux séances à moins de 65 min d'écart** (CA4 « chaque séance a son propre rappel ») : tant que la 1re est dans sa fenêtre, la 2e n'a pas d'alarme. Sondé : séances à 8:00 et 8:30, aucun appui ⇒ la 2e notification arrive à 9:05 (« Départ prévu à 8:30 · il y a 35 min »). Fichier : `DepartureReminders.kt`, `syncLocked`, `minByOrNull { it.key.plannedStartAt }`. Proposition : retenir la séance dont l'heure prévue est la plus **récente** parmi celles déjà passées (sinon la prochaine à venir). Cas rare (double séance rapprochée, la 1re ignorée) : **à trancher par l'architecte**, ticket de suite possible.
+- **Q126-3 — démarrage depuis l'appli après l'heure, puis annulé** (BUG-155) : la notification revient (sans son, puis relances). CA3 ne l'interdit que pour un départ par la notification. « L'athlète a déjà agi » vaut aussi ici. **Question au PO** ; défaut proposé : laisser tel quel (le rappel aide celui qui a annulé par erreur).
+- **Q126-4 — séance après 23:00** : à minuit, `isReady` (date ≥ aujourd'hui, ticket 040) la rend non éligible : relances arrêtées et « Démarrer » répond « Séance non démarrée ». Cohérent avec ▶ de l'accueil ; accepté.
+- **Q126-5** — « Démarrer » d'une notification périmée (séance déplacée entre-temps, relais montre en retard) démarre quand même la séance : appui volontaire, accepté. Un 2e appui sur « Démarrer » republie « C'est parti » (2e vibration) : accepté.
+- **Q126-6 — confirmation « C'est parti »** : canal « Départ » ⇒ son **et** vibration sur le téléphone (la maquette dit « une vibration »). À regarder pendant 126-f ; sinon accepté (écart 5).
+- **Q126-7** — la republication silencieuse (`setSilent` après un redémarrage) range la notification dans le groupe « silent » de `NotificationCompat` ; sans effet visible avec une seule notification. À regarder sur la montre pendant 126-f.
+
+**Avis sur les écarts déclarés par le développeur** :
+1. Balayage à H+3 ⇒ H+8 : **acceptable** (CA7 bis laisse le choix ; balayer = « Dans 5 min »).
+2. « Dans 5 min » après H+55 ⇒ plus rien : **acceptable** (la limite n'est jamais repoussée). Nuance pour le PO : un appui à H+56 sur une notification qui n'annonçait pas encore « Dernier rappel » arrête tout sans l'avoir dit.
+3. Démarrage annulé : conforme à CA3, qui prime sur l'ADR § 3.3. **Acceptable** ; voir Q126-3.
+4. Séance enregistrée après son heure : conforme à D1 point 3. **Acceptable.**
+5. Vibration par canal : contrainte Android 8+. **Acceptable** ; voir Q126-6.
+6. Un seul rappel à la fois, la plus proche : conforme à l'ADR, mais ne tient pas CA4 quand deux séances se chevauchent. **Acceptable pour cette version**, voir Q126-2.
+7. Interrupteur dans le menu Réglages : décision du porteur. **Conforme.**
+8. Refus au rallumage sans message : **acceptable** (pastille « Bloqués » visible).
+9. Observateur hors `StrictFuelApplication` : **acceptable**, couvert par `DepartureWiringTest` (dont la vraie `FuelApplication`).
+10. Pas de test instrumenté : **acceptable** ; le chemin `PendingIntent` → récepteur → `start` est couvert sous Robolectric ; le service réel reste à l'essai 126-f.
+11. `site/aide.html` publié dès la fusion dans `develop` : **décision du porteur** (proposition : fusionner quand même, l'entrée n'annonce rien de faux sinon qu'elle précède la version).
+
+**Critères** : CA1 à CA10, CA12 à CA14 et D126-1, D126-3 à D126-9 vérifiés par les tests (dont 11 ajoutés : restauration d'une sauvegarde, notifications coupées dans Android, `PendingIntent`, séance de 40 min, action périmée, balayage après la fin, erreur sans son qui ouvre l'appli, Q126-1). Textes conformes à la maquette § 3 (tutoiement, `5 min` et `1 h` en espace insécable comme le reste de l'appli, ≤ 40 caractères en 24 h et 12 h). **Non vérifiés sur appareil** : CA11, CA15, D126-2 (capture sans ellipse), D126-10.
+
