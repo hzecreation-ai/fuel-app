@@ -1,6 +1,6 @@
 # Ticket 126 — Rappel de départ : notification « Démarrer » à l'heure prévue
 
-- **Statut** : Maquette validée (27/12/2026) — 126-a (prototype et essais Garmin) à faire en premier
+- **Statut** : Maquette validée (27/12/2026) — 126-a (prototype) **en revue** (27/12/2026), essais Garmin G1 à G6 à faire par le porteur
 
 > **Décision du porteur du 27/12/2026 sur la maquette** (`docs/design/126-rappel-de-depart.md`) : « Oui, défauts OK ». Donc :
 > 1. Libellés **A** : « Démarrer » · « Dans 5 min » · « Ne plus rappeler », avec repli **C** « Stop rappels » en 3e action si la capture du S25 montre une coupe.
@@ -147,3 +147,29 @@ Alternatives :
 
 ## Recette PO
 (à remplir avant clôture)
+
+## 126-a — prototype (developpeur, 27/12/2026)
+- **Statut 126-a** : **essais faits par le porteur le 27/12/2026** (voir « Essai sur appareil » ci-dessous) ; prototype jetable, non destiné à `develop`.
+- Branche `feature/126-a-prototype`. Code **jetable**, uniquement dans le source set `debug` (`app/src/debug/kotlin/app/fuel/debug/departure/`, `app/src/debug/AndroidManifest.xml`, deux icônes) : rien dans `main` ni dans la release. À supprimer avec 126-d.
+- **Écran de test** : l'écran de PoC du ticket 002 n'existe plus (retiré au 015). L'accès se fait par une icône **« Départ (essai) »** dans le lanceur du téléphone, présente seulement avec « Kerozen dev » ; sinon `adb shell am start -n com.hze.kerozen.debug/app.fuel.debug.departure.DepartureTestActivity`.
+- **Réglages de l'écran** : premier tir dans 1 min (défaut) ou 15 s ; relance toutes les 1 min (essai, défaut) ou 5 min (G4) ; variante V-upd (même id, texte « · relance n ») ou V-new (`cancel` puis `notify`) ; interrupteur 3e action « Ne plus rappeler » / « Stop rappels » (repli C). Boutons Programmer, Arrêter le test, Effacer le journal ; état des autorisations et journal affichés.
+- **Notification** : canal « Départ (essai) » (haute importance, son et vibration), titre « Départ prévu à HH:MM », texte « Sortie vélo · 2 h 30 », actions dans l'ordre « Démarrer » · « Dans 5 min » · « Ne plus rappeler », icônes lecture / snooze / cloche barrée, `setAuthenticationRequired(false)`. Alarme `setExactAndAllowWhileIdle` (repli `setWindow`), comme les rappels de prise. 12 relances au plus.
+- **Récepteur de test** : ne démarre aucune séance. Il journalise l'action, tente `startForegroundService` d'un service `specialUse` arrêté au bout de 10 s (`FGS_OK` / `FGS_REFUSED`), publie « Reçu : <action> » sur le même canal (relayable). « Démarrer » et « Ne plus rappeler » arrêtent les relances ; « Dans 5 min » retire la notification et reprogramme la relance **après l'intervalle choisi** (1 min en essai, 5 min sinon). Un balayage est journalisé (`DISMISSED`) et n'arrête pas les relances.
+- **Journal** : `adb logcat -s FuelDeparture` ; CSV `adb shell run-as com.hze.kerozen.debug cat files/departure_test/departure_log.csv` (colonnes `wall;elapsed_ms;event;detail` ; événements `TEST_START`, `SCHEDULED`, `FIRED`, `RELAUNCH` avec `drift_ms`, `ACTION`, `FGS_REQUESTED`, `FGS_OK`, `FGS_REFUSED`, `FGS_STOPPED`, `DISMISSED`, `TEST_STOP`). Le CSV du PoC 002 n'existe plus : nouveau fichier, hors de `files/reminders/` que le ménage du démarrage efface.
+- **APK** : `app/build/outputs/apk/debug/app-debug.apk` (`./gradlew :app:assembleDebug`).
+- **Tests** : `./gradlew :app:testDebugUnitTest --tests 'app.fuel.debug.departure.*'` (3 tests : ordre et libellés des actions, repli « Stop rappels », icônes, authentification non requise, titre et texte ≤ 40 caractères).
+
+## Essai sur appareil — 126-a (porteur, 27/12/2026, S25 + Forerunner 265S + Edge 1030)
+Prototype debug `feature/126-a-prototype` (f1f92a9b), relance réglée à 1 min pour l'essai (5 min en réel), variante V-upd (même id). Journal `FuelDeparture` relu par le chef de projet.
+
+| Essai | Résultat |
+|---|---|
+| G1-a/b — S25, volet et écran verrouillé | ✅ 3 actions affichées, libellés A **en entier** (« Démarrer » · « Dans 5 min » · « Ne plus rappeler ») : repli C inutile |
+| Exactitude | ✅ premier tir à 7 ms, relances à 2–7 ms (alarme exacte) |
+| G1-c — 265S hors activité | ✅ notification et actions relayées. Ordre sur la montre : « Ignorer » (Garmin) · **« Démarrer »** · « Dans 5 min » · « Ne plus rappeler » · « Bloquer l'app » (Garmin) |
+| G3 — actions depuis la 265S, téléphone verrouillé en poche | ✅ « Démarrer » reçu en < 1 s, `FGS_OK` (démarrage du service de premier plan accepté) ; « Dans 5 min » : la notification revient ; « Ne plus rappeler » : relances arrêtées |
+| G6 — balayage sur le téléphone | ✅ `DISMISSED` journalisé, la relance suivante revient (balayer = « Dans 5 min ») |
+| G1-e/f — Edge 1030 | ❌ **aucune notification reçue**, réglages Garmin Connect et Edge vérifiés par le porteur. Cause inconnue (pas propre aux actions : même le texte n'arrive pas). Limite à écrire dans l'aide (RAP-2 CA3) ; à revoir pendant une vraie sortie |
+| G1-d — 265S pendant une activité ; G2 revibration ; G4 Doze ; G5 gants | Non faits (non bloquants) : à observer lors de la première vraie sortie avec la version livrée |
+
+**Conclusion** : le besoin est faisable tel quel sur le S25 et la Forerunner 265S. Aucune adaptation des libellés. Le développement (126-c à 126-f) peut partir.
