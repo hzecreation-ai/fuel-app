@@ -22,6 +22,18 @@ enum class SettingsEntry(
     Units(R.string.settings_units, R.string.settings_units_summary, R.drawable.ic_settings_units, opensScreen = false),
     Intervals(R.string.settings_intervals, R.string.settings_intervals_summary, R.drawable.ic_settings_connection),
     Reminders(R.string.settings_reminders, R.string.settings_reminders_summary, R.drawable.ic_settings_reminders),
+
+    /**
+     * Ticket 126 (décision du porteur du 27/12/2026) : rappel de départ, actif par défaut, entre « Rappels & batterie »
+     * et l'aide montre ; toute la ligne bascule (même motif que le ticket 081).
+     */
+    DepartureReminder(
+        R.string.settings_departure_reminder,
+        R.string.settings_departure_reminder_summary,
+        R.drawable.ic_settings_reminders,
+        opensScreen = false,
+        isToggle = true
+    ),
     WatchHelp(R.string.settings_watch_help, R.string.settings_watch_help_summary, R.drawable.ic_settings_watch),
 
     /** Ticket 081 : produits du ravito sur les séances planifiées de l'accueil (désactivé par défaut). */
@@ -46,12 +58,13 @@ data class SettingsValue(val state: StatusPillState, @StringRes val label: Int)
 /**
  * Valeurs actuelles connues du menu. `null` : inconnue (pas encore lue, ou écran affiché sans données, ex. tests) ⇒
  * pas de pastille, le résumé seul. [showPlanProducts] : état de l'interrupteur du ticket 081 (`null` : pas encore lu,
- * interrupteur montré désactivé).
+ * interrupteur montré désactivé). [departureReminder] : interrupteur « Rappel de départ » du ticket 126 (même règle).
  */
 data class SettingsMenuValues(
     val intervalsConnected: Boolean? = null,
     val reminders: ReminderHealth? = null,
-    val showPlanProducts: Boolean? = null
+    val showPlanProducts: Boolean? = null,
+    val departureReminder: Boolean? = null
 )
 
 /** Règles pures du menu des réglages, testées en JVM. */
@@ -64,7 +77,12 @@ object SettingsMenu {
         SettingsGroup(R.string.settings_section_profile, listOf(SettingsEntry.Profile, SettingsEntry.Units)),
         SettingsGroup(
             R.string.settings_section_connections,
-            listOf(SettingsEntry.Intervals, SettingsEntry.Reminders, SettingsEntry.WatchHelp)
+            listOf(
+                SettingsEntry.Intervals,
+                SettingsEntry.Reminders,
+                SettingsEntry.DepartureReminder,
+                SettingsEntry.WatchHelp
+            )
         ),
         SettingsGroup(R.string.settings_section_display, listOf(SettingsEntry.PlanProducts)),
         SettingsGroup(
@@ -87,6 +105,7 @@ object SettingsMenu {
     /** État de l'interrupteur de [entry] (ticket 081) ; faux pour une ligne sans interrupteur ou une valeur pas lue. */
     fun checked(entry: SettingsEntry, values: SettingsMenuValues): Boolean = when (entry) {
         SettingsEntry.PlanProducts -> values.showPlanProducts == true
+        SettingsEntry.DepartureReminder -> values.departureReminder == true
         else -> false
     }
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rappel de départ (ticket 126, ADR 015, maquette docs/design/126-rappel-de-depart.md § 3). Titres et textes de
+    40 caractères au plus (relais montre / compteur, RAP-2 CA2) ; aucune dose ; libellés A validés par le porteur le
+    27/12/2026.
+-->
+<resources>
+    <string name="channel_departure_name">Départ</string>
+    <string name="channel_departure_description">Rappel à l\'heure de départ d\'une séance</string>
+
+    <string name="departure_title">Départ prévu à %1$s</string>
+    <string name="departure_title_late_min">Départ prévu à %1$s · il y a %2$d min</string>
+    <string name="departure_title_late_hour">Départ prévu à %1$s · il y a %2$d h</string>
+    <string name="departure_title_late_hour_min">Départ prévu à %1$s · il y a %2$d h %3$02d</string>
+    <string name="departure_text">%1$s · appuie sur Démarrer</string>
+    <string name="departure_text_last">Dernier rappel · démarre depuis l\'appli</string>
+
+    <string name="departure_action_start">Démarrer</string>
+    <string name="departure_action_snooze">Dans 5 min</string>
+    <string name="departure_action_stop">Ne plus rappeler</string>
+
+    <string name="departure_started_title">C\'est parti</string>
+    <string name="departure_started_text">1re prise à %1$s</string>
+    <string name="departure_failed_title">Séance non démarrée</string>
+    <string name="departure_failed_text">Ouvre Kerozen pour voir pourquoi</string>
+
+    <!-- Réglages › Séances et rappels (décision du porteur du 27/12/2026). -->
+    <string name="settings_departure_reminder">Rappel de départ</string>
+    <string name="settings_departure_reminder_summary">Une notification à l\'heure prévue pour démarrer.</string>
+    <!-- Aide « Voir les rappels sur ma montre / mon compteur » (RAP-2 CA3, essais 126-a du 27/12/2026). -->
+    <string name="watch_departure_title">Rappel de départ</string>
+    <string name="watch_departure_text">À l\'heure prévue d\'une séance prête (vélo, course à pied, trail), une notification te propose de la démarrer. Ta montre la reçoit avec ses boutons : appuie sur « Démarrer » sans sortir le téléphone. Pas prêt ? « Dans 5 min » la fait revenir plus tard.</string>
+    <string name="watch_departure_text_more">Sans réponse, elle revient toutes les 5 min pendant 1 h. « Ne plus rappeler » arrête le rappel sans toucher à ta séance. Pour ne plus en recevoir : Réglages › Rappel de départ. Pas de rappel pour la natation ni le triathlon.</string>
+    <string name="watch_departure_devices">Active les notifications de ta montre aussi en dehors des activités pour la voir avant de partir. Certains compteurs ne la reçoivent pas : démarre alors depuis la montre ou le téléphone.</string>
+
+    <!-- Demande anticipée de l'autorisation des notifications (maquette 126 écran 7), refusée. -->
+    <string name="departure_notifications_refused">Sans notifications, pas de rappel de départ ni de prise.</string>
+</resources>

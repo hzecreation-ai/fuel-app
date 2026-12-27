@@ -66,9 +66,14 @@ internal fun NavGraphBuilder.fuelingGraph(navController: NavHostController, star
             startSession,
             remindersDuringEffort = { viewModel.state.value.session?.sport?.remindersDuringEffort != false }
         )
+        // Ticket 126 : demande anticipée de l'autorisation des notifications, juste après l'enregistrement des horaires.
+        val askNotifications =
+            rememberDepartureNotificationRequest(container, onRefused = viewModel::onNotificationsRefused)
         ScheduleRoute(
             viewModel,
             onExit = { navController.popBackStack() },
+            onSaved = { askNotifications(viewModel.state.value.session, false) },
+            onOpenReminderSettings = { navController.navigate(Routes.SettingsReminders) },
             onStart = { start(sessionId) },
             onCompanionCard = { navController.navigate(Routes.CompanionCard(sessionId)) },
             // BUG-138 : croix « Fermer » ⇒ racine de l'onglet d'origine, pile du parcours vidée.

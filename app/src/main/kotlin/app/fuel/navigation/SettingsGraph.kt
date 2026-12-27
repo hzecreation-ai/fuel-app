@@ -28,6 +28,8 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable<Routes.Settings> {
         RootScreen {
             val container = appContainer()
+            // Ticket 126 : rallumer le rappel de départ redemande l'autorisation des notifications si elle manque.
+            val askNotifications = rememberDepartureNotificationRequest(container)
             SettingsScreen(
                 onOpenProfile = { navController.navigate(Routes.SettingsProfile) },
                 onOpenIntervals = { navController.navigate(Routes.SettingsIntervals) },
@@ -52,6 +54,14 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                             it.copy(showPlanProducts = enabled)
                         }
                     }
+                },
+                // Ticket 126 : même écriture hors de la portée de l'écran ; l'observateur du rappel de départ retire ou
+                // reprogramme alarmes et notification.
+                onDepartureReminderChange = { enabled ->
+                    container.appScope.launch(CoroutineName("departure-setting")) {
+                        container.data.profileRepository.update { it.copy(departureReminderEnabled = enabled) }
+                    }
+                    if (enabled) askNotifications(null, true)
                 }
             )
         }

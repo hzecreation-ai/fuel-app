@@ -88,6 +88,33 @@ abstract class SessionDao {
     @Query("SELECT EXISTS(SELECT 1 FROM session WHERE format = 'MULTISPORT')")
     abstract fun observeHasMultisport(): Flow<Boolean>
 
+    /**
+     * Rappel de départ (ticket 126, ADR 015 § 2.2 A) : séances prévues (`PLANNED`) dont le départ est à partir de
+     * [fromMs], et séance en cours ou en pause, avec leurs détails (plan, prises, segments). Observée par
+     * l'application : toute écriture sur ces tables (création, déplacement, suppression, horaires, démarrage, fin)
+     * émet une nouvelle liste.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM session
+        WHERE (status = 'PLANNED' AND plannedStartAt >= :fromMs) OR status IN ('RUNNING', 'PAUSED')
+        ORDER BY plannedStartAt, id
+        """
+    )
+    abstract fun observeDepartureCandidates(fromMs: Long): Flow<List<SessionDetails>>
+
+    /** Même lecture que [observeDepartureCandidates], une fois (calcul du rappel de départ). */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM session
+        WHERE (status = 'PLANNED' AND plannedStartAt >= :fromMs) OR status IN ('RUNNING', 'PAUSED')
+        ORDER BY plannedStartAt, id
+        """
+    )
+    abstract suspend fun getDepartureCandidates(fromMs: Long): List<SessionDetails>
+
     /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
     @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): SessionEntity?

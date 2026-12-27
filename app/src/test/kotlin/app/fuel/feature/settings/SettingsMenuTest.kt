@@ -33,7 +33,11 @@ class SettingsMenuTest {
             SettingsMenu.groups.map { it.title }
         )
         assertEquals(listOf(SettingsEntry.PlanProducts), SettingsMenu.groups[2].entries)
-        assertEquals(listOf(SettingsEntry.PlanProducts), SettingsEntry.entries.filter { it.isToggle })
+        // Ticket 126 : « Rappel de départ » est la seconde ligne à interrupteur, dans « Séances et rappels ».
+        assertEquals(
+            listOf(SettingsEntry.DepartureReminder, SettingsEntry.PlanProducts),
+            SettingsEntry.entries.filter { it.isToggle }
+        )
         assertFalse(SettingsEntry.PlanProducts.opensScreen)
     }
 
@@ -49,12 +53,30 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `126 the departure reminder switch follows its setting, off until the profile is read`() {
+        val entry = SettingsEntry.DepartureReminder
+        assertTrue(entry.isToggle)
+        assertFalse(entry.opensScreen)
+        assertFalse(SettingsMenu.checked(entry, SettingsMenuValues()))
+        assertTrue(SettingsMenu.checked(entry, SettingsMenuValues(departureReminder = true)))
+        assertFalse(SettingsMenu.checked(entry, SettingsMenuValues(departureReminder = false)))
+        assertFalse(SettingsMenu.checked(SettingsEntry.PlanProducts, SettingsMenuValues(departureReminder = true)))
+        assertNull(SettingsMenu.value(entry, SettingsMenuValues(departureReminder = true)))
+    }
+
+    @Test
     fun `order of the menu is kept (profile first, about last)`() {
         val entries = SettingsMenu.groups.flatMap { it.entries }
         assertEquals(SettingsEntry.Profile, entries.first())
         assertEquals(SettingsEntry.About, entries.last())
+        // Ticket 126 (porteur, 27/12/2026) : « Rappel de départ » entre « Rappels & batterie » et l'aide montre.
         assertEquals(
-            listOf(SettingsEntry.Intervals, SettingsEntry.Reminders, SettingsEntry.WatchHelp),
+            listOf(
+                SettingsEntry.Intervals,
+                SettingsEntry.Reminders,
+                SettingsEntry.DepartureReminder,
+                SettingsEntry.WatchHelp
+            ),
             SettingsMenu.groups[1].entries
         )
     }
@@ -62,7 +84,10 @@ class SettingsMenuTest {
     @Test
     fun `positions give outer corners at the ends of each group`() {
         val positions = SettingsMenu.positions(SettingsMenu.groups[1]).map { it.second }
-        assertEquals(listOf(SegmentPosition.First, SegmentPosition.Middle, SegmentPosition.Last), positions)
+        assertEquals(
+            listOf(SegmentPosition.First, SegmentPosition.Middle, SegmentPosition.Middle, SegmentPosition.Last),
+            positions
+        )
         SettingsMenu.groups.forEach { group ->
             val list = SettingsMenu.positions(group)
             assertEquals(group.entries, list.map { it.first })

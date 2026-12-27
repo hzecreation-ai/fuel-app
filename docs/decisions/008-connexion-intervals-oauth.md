@@ -24,7 +24,7 @@ Source principale : guide officiel, 1er message du fil « Intervals.icu OAuth su
 | Point | Ce qui est écrit | Source |
 |---|---|---|
 | Enregistrement | Formulaire `https://intervals.icu/oauth/apply`, connecté avec le compte du propriétaire. Statut « Pending » tant que l'appli n'est pas approuvée ; le flux ne marche pas avant. La page de gestion donne le `client_id` (et un secret), les adresses de retour, les webhooks, le logo. | Guide ; message du 28/08/2026 (formulaire en ligne) |
-| Visibilité | « Your app will start only visible to yourself » ; pour la rendre visible à tous, il faut une politique de confidentialité, puis demander à l'équipe. Délais constatés : quelques jours à trois semaines. | Messages du 27/06/2025, 25 et 29/11/2026 |
+| Visibilité | « Your app will start only visible to yourself » ; pour la rendre visible à tous, il faut une politique de confidentialité, puis demander à l'équipe. Délais constatés : quelques jours à trois semaines. **Précision du 14/12/2026** : la visibilité ne concerne que la liste des applis d'Intervals.icu ; n'importe quel utilisateur peut déjà se connecter par la page de consentement. | Messages du 27/06/2025, 25 et 29/11/2026 ; réponse de l'éditeur du 14/12/2026 |
 | Autorisation | `GET https://intervals.icu/oauth/authorize` avec `client_id`, `redirect_uri`, `scope`, `state` (facultatif). Retour avec `code` et `state`, ou `error=access_denied`. | Guide |
 | Jeton | `POST https://intervals.icu/api/oauth/token`, **dans les 2 minutes**. Réponse : `token_type`, `access_token`, `scope`, `athlete { id, name }`. | Guide |
 | Client public | « Public clients (SPA, mobile, desktop) can omit `client_secret` only when using PKCE ». PKCE **S256 seulement**, vérificateur de 43 à 128 caractères non réservés, défi = base64url sans remplissage du SHA-256. Option « Require PKCE » sur la page de l'appli. | Guide ; message du 20/10/2026 : « We have added optional support for PKCE and public clients (SPA, mobile and desktop apps) » |
@@ -182,7 +182,7 @@ Fait par le porteur (son compte, sa machine), guidé par le développeur ; **auc
 - **+** Conforme aux conditions de l'API au 31/12/2026 (§ 3.1, 3.3, 5.4, 8.1) ; le logo officiel peut rester (§ 11.1, intégration autorisée), avec la mention d'indépendance (§ 11.2).
 - **+** Toujours aucun serveur ni secret ; l'athlète n'a plus de clé à chercher ; le jeton ne donne que la lecture du calendrier.
 - **+** Réutilise le coffre, le client Ktor, la gestion d'erreurs et les tests existants.
-- **−** **Dépendance au calendrier d'Intervals.icu** : approbation, puis visibilité à tous, demandées à la main et sans délai garanti (de quelques jours à trois semaines constatés). C'est désormais sur le **chemin critique du test fermé** ; plan B prévu.
+- **−** **Dépendance au calendrier d'Intervals.icu** : approbation, puis visibilité à tous, demandées à la main et sans délai garanti (de quelques jours à trois semaines constatés). C'est désormais sur le **chemin critique du test fermé** ; plan B prévu. **Levé le 14/12/2026** : la visibilité publique n'est pas nécessaire pour que les testeurs se connectent.
 - **−** Durée de vie du jeton inconnue et pas de renouvellement : si elle est courte, l'athlète devra se reconnecter souvent. À mesurer pendant le test fermé ; à remonter sur le forum si besoin.
 - **−** Auth Tab seulement avec Chrome ≥ 137 ; ailleurs, repli Custom Tab au comportement moins net (retour par intent, annulation ambiguë), donc deux chemins de retour à tester.
 - **−** Le porteur perd la saisie de clé dans la version publiée (gardée en debug).

@@ -190,6 +190,28 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `departure reminder setting is exported and imported, on when the file predates it (ticket 126)`() {
+        val off = BackupCodec.encode(profile.copy(departureReminderEnabled = false), content(), schema, 1_234L)
+        assertTrue(off.contains("\"departureReminderEnabled\": false"))
+        assertFalse(valid(off).profile.applyTo(UserProfile()).departureReminderEnabled)
+
+        val on = BackupCodec.encode(profile, content(), schema, 1_234L)
+        assertTrue(on.contains("\"departureReminderEnabled\": true"))
+        assertTrue(valid(on).profile.applyTo(UserProfile(departureReminderEnabled = false)).departureReminderEnabled)
+
+        // Fichier d'avant le 126 : la clé manque, le réglage revient à « actif » (son défaut), sans changement de version.
+        val older = edit(off) { root ->
+            root["profile"] = JsonObject(root.getValue("profile").jsonObject - "departureReminderEnabled")
+        }
+        assertFalse(older.contains("departureReminderEnabled"))
+        assertTrue(valid(older).profile.applyTo(UserProfile(departureReminderEnabled = false)).departureReminderEnabled)
+        assertEquals(
+            JsonPrimitive(BACKUP_FORMAT_VERSION),
+            Json.parseToJsonElement(off).jsonObject["formatVersion"]
+        )
+    }
+
+    @Test
     fun `QA 081 a file from a newer app with an unknown profile setting still imports (no version change)`() {
         // Le 081 ajoute une clé au profil sans changer de version : une version plus ancienne doit ignorer les clés
         // qu'elle ne connaît pas (BackupJson.ignoreUnknownKeys, depuis le 017). Simulé ici par une clé future.

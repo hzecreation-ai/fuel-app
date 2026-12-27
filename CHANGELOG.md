@@ -2,6 +2,16 @@
 
 Format : une section par version livrée (SemVer, voir `docs/git-workflow.md`) ; `versionCode` d'après `docs/deploiement.md` « Versions ».
 
+## 1.2.0 — versionCode 3 (test fermé)
+
+Kerozen te rappelle de partir.
+
+### Rappel de départ
+- À l'heure prévue d'une séance prête (vélo, course à pied, trail), une notification te propose de la démarrer : « Démarrer » · « Dans 5 min » · « Ne plus rappeler ».
+- Tu peux démarrer la séance depuis la notification, sur le téléphone ou sur ta montre, sans ouvrir l'appli ; les horaires des prises partent de ton appui. Rien ne démarre tout seul.
+- Sans réponse, le rappel revient toutes les 5 min pendant 1 h. « Ne plus rappeler » l'arrête sans toucher à ta séance.
+- Actif par défaut, désactivable dans Réglages › Séances et rappels. Pas de rappel pour la natation ni le triathlon.
+
 ## 1.1.0 — versionCode 2 (test fermé)
 
 Le triathlon arrive dans Kerozen.
@@ -19,7 +29,7 @@ Le triathlon arrive dans Kerozen.
 - Séance en cours : double appui sans effet la première minute d'un sport ; une prise du vélo restée sans réponse ne cache plus celle de la course ; notification à jour après une relance de l'appli par Android.
 
 ### À savoir
-- Les valeurs du triathlon (et de la natation) sont des choix prudents du projet, en cours de relecture par un diététicien du sport.
+- Les valeurs du triathlon (et de la natation) sont des choix prudents du projet ; elles restent à faire relire par un diététicien du sport.
 
 ## 1.0.0 — versionCode 1 (première version publiée)
 

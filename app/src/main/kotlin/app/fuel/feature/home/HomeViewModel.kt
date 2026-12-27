@@ -10,11 +10,10 @@ import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
-import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlannedSessionReadiness
 import app.fuel.domain.SavedIntervalsSession
 import app.fuel.domain.SavedSessionIntakes
 import app.fuel.domain.SessionPrecalculator
-import app.fuel.domain.hasSavedSchedule
 import app.fuel.domain.needsInput
 import app.fuel.domain.savedIntervalsSessions
 import app.fuel.network.intervals.IntervalsClient
@@ -79,20 +78,15 @@ class HomeViewModel(
             sessions.map { session ->
                 sessionRepository.details(session.id)
                     .map { details ->
-                        val hasPlan = details?.items?.isNotEmpty() == true
-                        // Ticket 040 : même règle que l'écran Horaires (plan de boissons seules : rythme).
-                        val hasSchedule = hasPlan && details != null && runCatching {
-                            hasSavedSchedule(details, FuelingPlanOps.fromSession(details.items))
-                        }.getOrDefault(details.intakes.isNotEmpty())
                         // Ticket 084-f (CA6) / 084-g : « rien pendant » et conseils d'après le calcul refait.
                         val outlook = SavedSessionIntakes.outlook(session)
+                        // Ticket 126 : lecture partagée avec le rappel de départ (règles du 040 et du 023 inchangées).
+                        val readiness = PlannedSessionReadiness.readiness(session, details, outlook.nothingDuring)
                         PlannedSession(
                             session,
-                            hasPlan = hasPlan,
-                            // Horaires déjà calculés une fois (intervalle connu), puis effacés (ticket 023).
-                            scheduleOutdated = hasPlan && !hasSchedule &&
-                                details?.session?.intakeIntervalMin != null,
-                            hasSchedule = hasSchedule,
+                            hasPlan = readiness.hasPlan,
+                            scheduleOutdated = readiness.scheduleOutdated,
+                            hasSchedule = readiness.hasSchedule,
                             // Ticket 063 : prises déjà lues avec la séance (aucune requête de plus).
                             intakeCount = details?.intakes?.size ?: 0,
                             plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty(),

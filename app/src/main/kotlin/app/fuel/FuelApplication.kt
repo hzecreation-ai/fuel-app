@@ -21,6 +21,16 @@ open class FuelApplication : Application() {
         container = AppContainer(this, createBackgroundReporter())
         ReminderNotifications.ensureChannels(this)
         container.appScope.launch(CoroutineName("poc-cleanup")) { removePocLeftovers(this@FuelApplication) }
+        startDepartureObserver()
+    }
+
+    /**
+     * Ticket 126 (ADR 015 § 2.2 A) : observateur de la base pour le rappel de départ, vivant autant que le processus
+     * (une écriture en base n'a lieu que processus vivant). Les tests Robolectric le lancent eux-mêmes
+     * (`StrictFuelApplication`) : un collecteur sans fin par test resterait actif d'un test à l'autre.
+     */
+    protected open fun startDepartureObserver() {
+        container.departureReminders.observe(container.appScope, container.backgroundReporter)
     }
 
     /**

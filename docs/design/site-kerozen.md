@@ -158,18 +158,19 @@ D'où viennent les messages (tous validés pour la fiche Play Store) :
 
 - **But** : montrer ce qui fait la différence de Kerozen, l'écran de la séance en cours.
 - **Forme** : un grand bloc **noir** (`#000000`), à coins très arrondis, qui rappelle l'écran noir de la séance. En haut, l'onde du temps et les perles des prises, reprises de la bannière (seul endroit de la page où l'ambre apparaît, avec le cœur de la marque : l'ambre reste réservé aux prises).
-- **Étiquette** : « Pendant ». **Titre (h2)** : « Un coup d’œil, même en plein effort. » **Texte** : « Démarre la séance et pars : Kerozen te rappelle chaque prise. »
-- **Quatre points** (pictogramme, titre, phrase) :
+- **Étiquette** : « Pendant ». **Titre (h2)** : « Un coup d’œil, même en plein effort. » **Texte** : « Démarre la séance, même depuis ta montre, et pars : Kerozen te rappelle chaque prise. »
+- **Cinq points** (pictogramme, titre, phrase ; « Rappel de départ » ajouté le 27/12/2026 à la demande du porteur, ticket 126, pictogramme cloche `#i-bell`) :
 
 | Titre | Texte |
 |---|---|
+| Rappel de départ | « À l’heure prévue, une notification « Démarrer » sur ton téléphone ou ta montre : tu peux démarrer la séance sans ouvrir l’appli. » (formulation du porteur, 27/12/2026 : rien ne démarre tout seul) |
 | Gros chiffres sur fond noir | « Chrono et compte à rebours lisibles d’un coup d’œil, même en plein soleil. » |
 | Quoi prendre, et quand | « Le compte à rebours de la prochaine prise, avec ce qu’il faut prendre. » |
 | « Pris » ou « Sauté » | « Deux grands boutons, utilisables avec des gants. » |
 | Sur ta montre ou ton compteur | « Les rappels s’y affichent aussi, s’il reçoit les notifications du téléphone. » |
 
 - **Visuel** : capture 5 (Séance en cours). **Pas encore prise** : la maquette montre un emplacement.
-- **Téléphone** : titre, capture, puis les 4 points en liste. **Ordinateur** : capture à gauche, texte et points (grille 2 × 2) à droite.
+- **Téléphone** : titre, capture, puis les 5 points en liste. **Ordinateur** : capture à gauche, texte et points (grille à 2 colonnes, le 5e point seul sur sa ligne) à droite.
 - **Ancre** : `#effort`.
 
 ### 5. Après : prévu, réalisé, et ton ressenti

@@ -319,7 +319,7 @@ Aucun agent ne les fait à sa place : ni compte, ni paiement, ni mot de passe, n
    - **Classification du contenu** (questionnaire IARC).
    - **Public cible** : adultes (18 ans et plus) uniquement ; appli non destinée aux enfants.
    - Annonces : « pas de publicité » ; accès à l'appli : pas de connexion requise (préciser que la connexion Intervals.icu est facultative).
-8. **Logo Intervals.icu** : gardé (décision du porteur, 04/12/2026 : intégration autorisée par la connexion OAuth, voir `docs/publication/intervals-icu-marque.md`). **Visibilité publique** de l'appli OAuth Kerozen (client 2181) à demander à Intervals.icu après son approbation, sinon les testeurs ne pourront pas se connecter.
+8. **Logo Intervals.icu** : gardé (décision du porteur, 04/12/2026 : intégration autorisée par la connexion OAuth, voir `docs/publication/intervals-icu-marque.md`). **Visibilité publique** de l'appli OAuth Kerozen (client 2181) : inutile pour les utilisateurs. N'importe qui peut se connecter par la page de consentement ; la rendre publique la montre seulement dans la liste des applis d'Intervals.icu (réponse de l'éditeur sur son forum, 14/12/2026). Logo Kerozen ajouté à la fiche OAuth le 14/12/2026.
 9. **Test fermé** : liste de testeurs, dépôt de l'AAB (étape 6), acceptation de Play App Signing, envoi en examen.
 10. **Production** (plus tard) : après 12 testeurs × 14 jours, demande d'accès à la production, puis release de production, avec l'accord du porteur à chaque étape.
 
