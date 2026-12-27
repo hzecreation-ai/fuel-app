@@ -167,6 +167,7 @@
   - `plannedStartAt` dans la fenêtre `[maintenant − limite d'arrêt, +∞[` ;
   - aucune séance `RUNNING` ou `PAUSED`. Si une séance est en cours, aucune notification de départ n'est publiée, et l'alarme est recalculée à la fin de la séance par l'observateur.
 - Plusieurs séances le même jour : on retient la plus proche. Après son départ, ou une fois qu'elle n'est plus éligible, `sync()` passe à la suivante.
+- **Deux séances à moins de 65 min d'écart** (Q126-2, corrigé le 27/12/2026 à la demande du porteur, CA4) : parmi les séances dont le rappel est actif, on retient celle dont l'heure prévue, **déjà passée**, est la plus récente ; sinon la prochaine à venir. Exemple 8:00 et 8:30 sans appui : rappel de 8:00 de 8:00 à 8:25, puis bascule à 8:30 sur la séance de 8:30 (une seule notification, même id, une seule sonnerie). Le rappel remplacé est arrêté pour de bon (mémoire « arrêtées ») : il ne revient pas si la 2e est arrêtée, démarrée ou déplacée. L'unique alarme vise la plus proche de deux heures : prochaine relance du rappel affiché ou heure prévue de la séance suivante (RTC). Une séance en cours garde la priorité (point précédent) : à sa fin, le rappel de la séance suivante encore dans sa fenêtre revient sans son, puis ses relances reprennent.
 
 ### 3.3 Le rappel suit la séance (point 6 du besoin)
 Ces cas sont couverts par l'observateur (option 2.2 A), sans code dans les écrans :

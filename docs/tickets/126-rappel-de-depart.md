@@ -1,6 +1,6 @@
 # Ticket 126 — Rappel de départ : notification « Démarrer » à l'heure prévue
 
-- **Statut** : **Revue + QA verte et essai 126-f réussi** (27/12/2026) — PR à ouvrir avec l'accord du porteur
+- **Statut** : **en revue** (27/12/2026) — revue + QA verte et essai 126-f réussi ; Q126-2 corrigée et rappel de départ annoncé sur l'accueil du site à la demande du porteur (voir « Correctif Q126-2 et site ») ; PR à ouvrir avec l'accord du porteur
 
 > **Décision du porteur du 27/12/2026 sur la maquette** (`docs/design/126-rappel-de-depart.md`) : « Oui, défauts OK ». Donc :
 > 1. Libellés **A** : « Démarrer » · « Dans 5 min » · « Ne plus rappeler », avec repli **C** « Stop rappels » en 3e action si la capture du S25 montre une coupe.
@@ -237,7 +237,7 @@ Branche `qa/126-rappel-depart` (base `feature/126-rappel-depart` 32bf8ee6). Dét
 - **Q126-1 (mineur)** — `DepartureCycle.phaseAt` appliquait la tolérance de 2 s d'une alarme exacte en avance à **tout** recalcul. Un recalcul sans alarme (ouverture de l'appli, écriture en base) dans les 2 s avant 8:00 affichait la notification **sans son** (groupe « silent ») et déplaçait l'alarme à 8:05 : le rappel de 8:00 ne sonnait pas. Même chose 2 s avant une relance : la relance était sautée. Sondé avant correction (recalcul à 7:59:59 ⇒ notification silencieuse affichée, alarme à H+5). Correction : la tolérance ne vaut qu'au tir de l'alarme (`DepartureReminders.syncLocked`, paramètre `tolerance` de `phaseAt` / `nextAlertAfter`). Tests : `DepartureQaTest` « a recalculation one second before… » (× 2) et « an exact alarm a little early still rings once ».
 
 **Remarques mineures, non corrigées (aucune ne bloque)** :
-- **Q126-2 — deux séances à moins de 65 min d'écart** (CA4 « chaque séance a son propre rappel ») : tant que la 1re est dans sa fenêtre, la 2e n'a pas d'alarme. Sondé : séances à 8:00 et 8:30, aucun appui ⇒ la 2e notification arrive à 9:05 (« Départ prévu à 8:30 · il y a 35 min »). Fichier : `DepartureReminders.kt`, `syncLocked`, `minByOrNull { it.key.plannedStartAt }`. Proposition : retenir la séance dont l'heure prévue est la plus **récente** parmi celles déjà passées (sinon la prochaine à venir). Cas rare (double séance rapprochée, la 1re ignorée) : **à trancher par l'architecte**, ticket de suite possible.
+- **Q126-2 (corrigée le 27/12, voir « Correctif Q126-2 et site ») — deux séances à moins de 65 min d'écart** (CA4 « chaque séance a son propre rappel ») : tant que la 1re est dans sa fenêtre, la 2e n'a pas d'alarme. Sondé : séances à 8:00 et 8:30, aucun appui ⇒ la 2e notification arrive à 9:05 (« Départ prévu à 8:30 · il y a 35 min »). Fichier : `DepartureReminders.kt`, `syncLocked`, `minByOrNull { it.key.plannedStartAt }`. Proposition : retenir la séance dont l'heure prévue est la plus **récente** parmi celles déjà passées (sinon la prochaine à venir). Cas rare (double séance rapprochée, la 1re ignorée) : **à trancher par l'architecte**, ticket de suite possible.
 - **Q126-3 — démarrage depuis l'appli après l'heure, puis annulé** (BUG-155) : la notification revient (sans son, puis relances). CA3 ne l'interdit que pour un départ par la notification. « L'athlète a déjà agi » vaut aussi ici. **Question au PO** ; défaut proposé : laisser tel quel (le rappel aide celui qui a annulé par erreur).
 - **Q126-4 — séance après 23:00** : à minuit, `isReady` (date ≥ aujourd'hui, ticket 040) la rend non éligible : relances arrêtées et « Démarrer » répond « Séance non démarrée ». Cohérent avec ▶ de l'accueil ; accepté.
 - **Q126-5** — « Démarrer » d'une notification périmée (séance déplacée entre-temps, relais montre en retard) démarre quand même la séance : appui volontaire, accepté. Un 2e appui sur « Démarrer » republie « C'est parti » (2e vibration) : accepté.
@@ -273,3 +273,16 @@ Journal système relu par le chef de projet.
 | Edge 1030 | ❌ rien reçu (voir 126-a) : limite écrite dans l'aide, sans nommer de modèle |
 
 Non observés (non bloquants) : relance pendant une activité Garmin déjà lancée, Doze profond, gants. Suivi proposé hors ticket : Q126-2 (deux séances à moins de 65 min d'écart).
+
+## Correctif Q126-2 et site (developpeur, 27/12/2026, demande du porteur avant la sortie)
+**Q126-2 corrigée** (`DepartureReminders.syncLocked`) : parmi les rappels actifs, la séance dont l'heure prévue, déjà passée, est la plus récente ; sinon la prochaine à venir. Règle ajoutée à l'ADR 015 § 3.2.
+- 8:00 et 8:30 sans appui : rappel de 8:00 de 8:00 à 8:25, à 8:30 la notification (même id) passe à « Départ prévu à 8:30 », une seule sonnerie, relances 8:35 … 9:30, retrait à 9:35. Plus rien pour 8:00 après la bascule.
+- Le rappel remplacé entre dans la mémoire « arrêtées » (et son « Dans 5 min » éventuel est effacé) : il ne revient pas si la 2e est arrêtée, démarrée ou déplacée ensuite.
+- L'unique alarme vise la plus proche de : prochaine relance du rappel affiché (ou « Dans 5 min »), heure prévue de la séance suivante (RTC). Ex. 8:00 repoussée à 8:32 à 8:27 ⇒ alarme à 8:30 pour la 2e.
+- Séance en cours (comportement de l'ADR 015 § 3.2, **inchangé**) : 8:00 démarrée et toujours en cours à 8:30 ⇒ aucune notification de départ ; à sa fin (ex. 8:40), le rappel de 8:30, encore dans sa fenêtre, revient **sans son** et ses relances reprennent (8:45). 8:00 démarrée puis terminée avant 8:30 ⇒ rappel de 8:30 à 8:30 avec son.
+
+Tests ajoutés (`DepartureRemindersTest`, horloge simulée, 7) : sans appui (suite complète des sonneries), titre et son à 8:30, 8:00 « Ne plus rappeler », 8:00 « Dans 5 min » vers 8:32, la 1re ne revient pas après arrêt de la 2e, 8:00 démarrée et finie avant 8:30, 8:00 encore en cours à 8:30.
+
+**Site** : point « Rappel de départ » ajouté au bloc « Pendant » de l'accueil (`site/index.html`) ; section de l'aide relue.
+
+**Comment tester** : `./gradlew :app:testDebugUnitTest --tests 'app.fuel.reminders.*'`. Sur appareil (facultatif) : deux séances vélo prêtes à 30 min d'écart, ne rien toucher : la notification passe à la 2e séance à son heure. **Non vérifié sur appareil.**

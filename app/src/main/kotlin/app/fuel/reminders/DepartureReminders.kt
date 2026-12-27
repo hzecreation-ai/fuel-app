@@ -30,7 +30,8 @@ import kotlinx.coroutines.sync.withLock
  * - [armed] : séances dont le rappel a été préparé **avant** leur heure (D1 point 3 : une séance enregistrée après son
  *   heure n'a pas de rappel ; l'athlète a l'appli dans la main) ;
  * - [stopped] : « Ne plus rappeler », « Démarrer » (un démarrage annulé ne refait pas de rappel ce jour-là, CA3), ou
- *   « Dans 5 min » trop près de la limite ;
+ *   « Dans 5 min » trop près de la limite, ou rappel remplacé par celui d'une séance plus récente déjà à l'heure
+ *   (Q126-2) ;
  * - [snooze] : relance demandée par « Dans 5 min » ou un balayage, et son heure.
  *
  * Une séance déplacée a une autre clé ([DepartureKey]) : son rappel repart de zéro (ADR 015 Q3).
@@ -241,15 +242,29 @@ class DepartureReminders(
         memory = memory.copy(armed = memory.armed + eligible.filter { it.session.plannedStartAt > now }.map(::keyOf))
         // Tolérance d'une alarme exacte en avance seulement au tir de l'alarme (revue + QA 126).
         val tolerance = if (alert) DepartureCycle.TOLERANCE_MS else 0L
-        val chosen = eligible.mapNotNull { details ->
-            active(details, memory, now, tolerance)
-        }.minByOrNull { it.key.plannedStartAt }
+        val actives = eligible.mapNotNull { details -> active(details, memory, now, tolerance) }
+        // Q126-2 (CA4, deux séances rapprochées) : parmi les rappels dont l'heure est passée, le plus récent ; sinon le
+        // prochain à venir. Dès l'heure de la 2e séance, son rappel remplace celui de la 1re, qui s'arrête pour de bon
+        // (« remplacé ») : il ne revient pas si la 2e est arrêtée, démarrée ou déplacée ensuite.
+        val due = actives.filter { it.phase !is DeparturePhase.Waiting }
+        val chosen = due.maxByOrNull { it.key.plannedStartAt } ?: actives.minByOrNull { it.key.plannedStartAt }
+        val superseded = due.filter { it !== chosen }.map { it.key }.toSet()
+        if (superseded.isNotEmpty()) {
+            memory = memory.copy(
+                stopped = memory.stopped + superseded,
+                snooze = memory.snooze?.takeIf { it.first !in superseded }
+            )
+        }
         store.write(memory)
         if (chosen == null) {
             clearAlarmAndNotification()
             return
         }
-        apply(chosen, now, alert)
+        // Une seule alarme : si la séance suivante commence avant la prochaine relance du rappel affiché, l'alarme
+        // vise son heure prévue (la bascule sonne une fois, à l'heure de la 2e séance).
+        val nextStartAt = actives.filter { it.phase is DeparturePhase.Waiting && it !== chosen }
+            .minOfOrNull { it.key.plannedStartAt }
+        apply(chosen, now, alert, nextStartAt)
     }
 
     /** Rappel en cours de [details] à [now], `null` s'il est arrêté, pas préparé avant l'heure ou terminé. */
@@ -262,7 +277,7 @@ class DepartureReminders(
         return if (phase == DeparturePhase.Over) null else ActiveDeparture(key, details, cycle, phase)
     }
 
-    private fun apply(chosen: ActiveDeparture, now: Long, alert: Boolean) {
+    private fun apply(chosen: ActiveDeparture, now: Long, alert: Boolean, nextStartAt: Long?) {
         val shown = DepartureNotifications.shown(context)
         when (val phase = chosen.phase) {
             is DeparturePhase.Waiting -> {
@@ -272,7 +287,7 @@ class DepartureReminders(
 
             is DeparturePhase.Snoozed -> {
                 if (shown != null) DepartureNotifications.cancel(context)
-                lastMechanism = scheduler.scheduleDeparture(phase.alarmAt, wallClockAlarm = false)
+                scheduleRelaunch(phase.alarmAt, nextStartAt)
             }
 
             is DeparturePhase.Showing -> {
@@ -280,10 +295,19 @@ class DepartureReminders(
                 // Alarme : la notification sonne (heure prévue, relance). Sinon (redémarrage, ouverture de l'appli),
                 // elle n'est remise que si elle manque, sans bruit.
                 if (alert || shown != chosen.key) show(chosen, now, phase, alert)
-                lastMechanism = scheduler.scheduleDeparture(phase.alarmAt, wallClockAlarm = false)
+                scheduleRelaunch(phase.alarmAt, nextStartAt)
             }
 
             DeparturePhase.Over -> clearAlarmAndNotification()
+        }
+    }
+
+    /** Relance à [relaunchAt] (horloge `elapsed`), ou l'heure prévue de la séance suivante si elle vient avant (RTC). */
+    private fun scheduleRelaunch(relaunchAt: Long, nextStartAt: Long?) {
+        lastMechanism = if (nextStartAt != null && nextStartAt <= relaunchAt) {
+            scheduler.scheduleDeparture(nextStartAt, wallClockAlarm = true)
+        } else {
+            scheduler.scheduleDeparture(relaunchAt, wallClockAlarm = false)
         }
     }
 

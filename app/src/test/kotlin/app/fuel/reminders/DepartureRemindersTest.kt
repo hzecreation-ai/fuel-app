@@ -546,6 +546,130 @@ class DepartureRemindersTest {
         assertEquals(runBlocking { sessions.get(later)!!.plannedStartAt }, alarmWall(departureAlarm()!!))
     }
 
+    // --- Q126-2 : deux séances à moins de 65 min d'écart (CA4) ---
+
+    private fun shownKey(): DepartureKey? = DepartureNotifications.shown(context)
+
+    @Test
+    fun `two close sessions without any press, the 8 30 reminder takes over at 8 30, the first stops (Q126-2)`() {
+        val first = ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        assertEquals(h, alarmWall(departureAlarm()!!))
+        val rings = mutableListOf<Pair<Long, DepartureKey?>>()
+        while (departureAlarms.isNotEmpty()) {
+            val at = fire()
+            rings += at to shownKey()
+            // Jamais deux notifications de départ à la fois.
+            assertTrue(notifications.activeNotifications.count { it.notification.channelId == "departure" } <= 1)
+        }
+        val expected = (0..5).map { h + it * 5 * min to key(first) } +
+            (6..18).map { h + it * 5 * min to key(second) } +
+            listOf(h + 95 * min to null)
+        assertEquals(expected, rings)
+        // La 1re séance est arrêtée pour de bon (« remplacée ») ; ses relances ne reprennent pas après 9:05.
+        assertTrue(key(first) in DepartureStore(context).read().stopped)
+    }
+
+    @Test
+    fun `the 8 30 reminder rings once at 8 30 with the 8 30 title, the 8 00 one is replaced (Q126-2)`() {
+        ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        while (clock.millis < h + 25 * min) fire()
+        assertEquals(h + 30 * min, fire())
+        assertEquals(key(second), shownKey())
+        val notification = shown()!!
+        assertNull("notification sonore, pas le groupe silencieux", notification.group)
+        val time = DepartureTexts.time(h + 30 * min, java.util.TimeZone.getTimeZone(zone))
+        assertTrue(notification.title(), notification.title().contains(time))
+        assertEquals(1, notifications.activeNotifications.count { it.notification.channelId == "departure" })
+        // Relances calées sur 8:30, pas sur 8:00.
+        assertEquals(h + 35 * min, alarmWall(departureAlarm()!!))
+    }
+
+    @Test
+    fun `8 00 stopped, the 8 30 reminder rings at 8 30 (Q126-2)`() {
+        val first = ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        fire()
+        advanceTo(h + 2 * min)
+        runBlocking { departure.stop(key(first)) }
+        assertNull(shown())
+        assertEquals(AlarmManager.RTC_WAKEUP, departureAlarm()!!.type)
+        assertEquals(h + 30 * min, fire())
+        assertEquals(key(second), shownKey())
+    }
+
+    @Test
+    fun `8 00 snoozed to 8 32, the alarm still rings at 8 30 for the second session (Q126-2)`() {
+        val first = ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        fire()
+        advanceTo(h + 27 * min)
+        runBlocking { departure.snooze(key(first)) }
+        assertNull(shown())
+        // La relance de 8:00 serait à 8:32 : l'alarme unique vise l'heure de la 2e séance, avant.
+        assertEquals(AlarmManager.RTC_WAKEUP, departureAlarm()!!.type)
+        assertEquals(h + 30 * min, fire())
+        assertEquals(key(second), shownKey())
+        assertNull(DepartureStore(context).read().snooze)
+        assertEquals(h + 35 * min, alarmWall(departureAlarm()!!))
+    }
+
+    @Test
+    fun `after the takeover, stopping the 8 30 reminder does not bring back the 8 00 one (Q126-2)`() {
+        ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        while (clock.millis < h + 30 * min) fire()
+        assertEquals(key(second), shownKey())
+        advanceTo(h + 31 * min)
+        runBlocking { departure.stop(key(second)) }
+        assertNull(shown())
+        assertTrue(departureAlarms.isEmpty())
+    }
+
+    @Test
+    fun `8 00 started and finished before 8 30, the 8 30 reminder rings at 8 30 (Q126-2)`() {
+        val first = ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        fire()
+        runBlocking { departure.start(key(first)) }
+        // Séance en cours (ADR 015 § 3.2, CA4) : aucune alarme de départ.
+        assertTrue(departureAlarms.isEmpty())
+        advanceTo(h + 20 * min)
+        runBlocking { live.stop() }
+        sync()
+        assertEquals(h + 30 * min, fire())
+        assertEquals(key(second), shownKey())
+        assertNull(shown()!!.group)
+    }
+
+    @Test
+    fun `8 00 still running at 8 30, no reminder, at its end the 8 30 one is shown silently (Q126-2, ADR 015 3 2)`() {
+        val first = ready()
+        val second = ready(startAt = h + 30 * min)
+        sync()
+        fire()
+        runBlocking { departure.start(key(first)) }
+        advanceTo(h + 30 * min)
+        sync(alert = true)
+        assertNull(shown())
+        assertTrue(departureAlarms.isEmpty())
+        // Comportement de l'ADR 015 § 3.2, inchangé : l'observateur recalcule à la fin de la séance en cours ; le
+        // rappel de 8:30, encore dans sa fenêtre, revient sans son et ses relances reprennent.
+        advanceTo(h + 40 * min)
+        runBlocking { live.stop() }
+        sync()
+        assertEquals(key(second), shownKey())
+        assertNotNull(shown()!!.group)
+        assertEquals(h + 45 * min, alarmWall(departureAlarm()!!))
+    }
+
     // --- Réglage (CA12) et filets (CA2) ---
 
     @Test
