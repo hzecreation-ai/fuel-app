@@ -391,7 +391,8 @@ class DepartureRemindersTest {
         assertTrue(departureAlarms.isEmpty())
         val confirmation = result()!!
         assertEquals("C'est parti", confirmation.title())
-        val firstIntake = DepartureTexts.time(h + 45 * min, java.util.TimeZone.getTimeZone(zone))
+        // La confirmation suit le fuseau du téléphone (fuseau par défaut), comme en réel : le serveur de CI est en UTC.
+        val firstIntake = DepartureTexts.time(h + 45 * min)
         assertEquals("1re prise à $firstIntake", confirmation.text())
         assertTrue(confirmation.actions.isNullOrEmpty())
         assertEquals(DepartureNotifications.CONFIRMATION_TIMEOUT_MS, confirmation.timeoutAfter)
