@@ -109,32 +109,32 @@ class DepartureWiringTest {
         try {
             departure.observe(scope) { _, error -> errors += error }
             fun alarmAt(): Long? = departureAlarms.singleOrNull()?.triggerAtTime
-            fun await(what: String, expected: Long?) = awaitCondition(what) { alarmAt() == expected }
+            fun alarmIs(what: String, expected: Long?) = awaitCondition(what) { alarmAt() == expected }
 
             val id = runBlocking { sessions.ready() }
-            await("création", h)
+            alarmIs("création", h)
             runBlocking { sessions.update(sessions.get(id)!!.copy(plannedStartAt = h + 60 * min)) }
-            await("déplacement", h + 60 * min)
+            alarmIs("déplacement", h + 60 * min)
             runBlocking { sessions.replaceSchedule(id, listOf(PlannedItem(null, gel, 12.0)), emptyList(), 20) }
-            await("horaires effacés", null)
+            alarmIs("horaires effacés", null)
             runBlocking {
                 sessions.replaceSchedule(id, listOf(PlannedItem(null, gel, 12.0)), LiveFixtures.plannedIntakes(6), 20)
             }
-            await("horaires refaits", h + 60 * min)
+            alarmIs("horaires refaits", h + 60 * min)
             runBlocking { profiles.update { it.copy(departureReminderEnabled = false) } }
-            await("réglage coupé", null)
+            alarmIs("réglage coupé", null)
             runBlocking { profiles.update { it.copy(departureReminderEnabled = true) } }
-            await("réglage rallumé", h + 60 * min)
+            alarmIs("réglage rallumé", h + 60 * min)
             runBlocking { live.start(id) }
-            await("démarrée depuis l'appli", null)
+            alarmIs("démarrée depuis l'appli", null)
             runBlocking { live.cancel() }
-            await("démarrage annulé", h + 60 * min)
+            alarmIs("démarrage annulé", h + 60 * min)
             runBlocking { sessions.recordAsDone(id, UserProfile()) }
-            await("marquée faite", null)
+            alarmIs("marquée faite", null)
             val other = runBlocking { sessions.ready(h + 2 * 60 * min) }
-            await("autre séance", h + 2 * 60 * min)
+            alarmIs("autre séance", h + 2 * 60 * min)
             runBlocking { sessions.delete(other) }
-            await("supprimée", null)
+            alarmIs("supprimée", null)
             assertTrue(errors.toString(), errors.isEmpty())
         } finally {
             scope.cancel()

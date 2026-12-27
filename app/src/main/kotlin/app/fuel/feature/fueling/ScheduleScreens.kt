@@ -16,7 +16,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,6 +102,8 @@ data class ScheduleActions(
     /** Ticket 084-g : « Carte accompagnateur » d'une séance sans rappel (natation) ; `null` : pas de bouton. */
     val onCompanionCard: (() -> Unit)? = null,
     val onMessageShown: () -> Unit = {},
+    /** Ticket 126 : « Régler » du message de refus des notifications ; `null` : message sans action. */
+    val onOpenReminderSettings: (() -> Unit)? = null,
     /** BUG-138 : croix « Fermer » (retour à la racine de l'onglet d'origine) ; `null` : pas de croix. */
     val onClose: (() -> Unit)? = null,
     /** Ticket 085-d3 : actions des sections d'un triathlon (par segment). */
@@ -142,9 +146,16 @@ fun ScheduleRoute(
     onStart: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     /** Ticket 084-g : carte accompagnateur (séance sans rappel pendant l'effort seulement). */
-    onCompanionCard: (() -> Unit)? = null
+    onCompanionCard: (() -> Unit)? = null,
+    /** Ticket 126 : horaires enregistrés (demande anticipée de l'autorisation des notifications). */
+    onSaved: (() -> Unit)? = null,
+    /** Ticket 126 : « Régler » du message de refus des notifications. */
+    onOpenReminderSettings: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.message) {
+        if (state.message == ScheduleMessage.SAVED) onSaved?.invoke()
+    }
     ScheduleContent(
         state,
         ScheduleActions(
@@ -163,6 +174,7 @@ fun ScheduleRoute(
             // Ticket 084-g : seulement pour un sport sans rappel pendant l'effort (lu dans le catalogue des sports).
             onCompanionCard = onCompanionCard.takeIf { state.session?.sport?.remindersDuringEffort == false },
             onMessageShown = viewModel::onMessageShown,
+            onOpenReminderSettings = onOpenReminderSettings,
             onClose = onClose,
             triathlon = TriathlonScheduleActions(
                 onIntervalText = viewModel::setLegIntervalText,
@@ -207,9 +219,19 @@ private fun SingleScheduleContent(state: ScheduleUiState, actions: ScheduleActio
                 ScheduleMessage.WRITE_FAILED -> R.string.schedule_write_failed
                 ScheduleMessage.DEFAULT_INTERVAL_SAVED -> R.string.schedule_default_saved
                 ScheduleMessage.DEFAULT_RHYTHM_SAVED -> R.string.schedule_default_rhythm_saved
+                ScheduleMessage.NOTIFICATIONS_REFUSED -> R.string.departure_notifications_refused
             }
         )
-        scope.launch { snackbar.showSnackbar(text) }
+        // Ticket 126 : « Régler » ouvre « Rappels & batterie » après un refus des notifications.
+        val settings = actions.onOpenReminderSettings.takeIf { message == ScheduleMessage.NOTIFICATIONS_REFUSED }
+        scope.launch {
+            val result = snackbar.showSnackbar(
+                text,
+                actionLabel = settings?.let { resources.getString(R.string.reminders_fix) },
+                duration = if (settings != null) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) settings?.invoke()
+        }
         actions.onMessageShown()
     }
 

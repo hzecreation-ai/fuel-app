@@ -258,7 +258,7 @@ class DepartureRemindersTest {
         assertTrue(notification.text().endsWith("· appuie sur Démarrer"))
         assertTrue(notification.title().length <= 40 && notification.text().length <= 40)
         assertEquals(
-            listOf("Démarrer", "Dans 5 min", "Ne plus rappeler"),
+            listOf("Démarrer", "Dans 5\u00A0min", "Ne plus rappeler"),
             notification.actions.map { it.title.toString() }
         )
         assertTrue(notification.actions.all { it.getIcon() != null && !it.isAuthenticationRequired })
@@ -295,10 +295,10 @@ class DepartureRemindersTest {
         sync()
         fire()
         fire()
-        assertTrue(shown()!!.title().endsWith("· il y a 5 min"))
+        assertTrue(shown()!!.title().endsWith("· il y a 5\u00A0min"))
         repeat(11) { fire() }
         assertEquals(h + 60 * min, clock.millis)
-        assertTrue(shown()!!.title().endsWith("· il y a 1 h"))
+        assertTrue(shown()!!.title().endsWith("· il y a 1\u00A0h"))
         assertEquals(context.getString(R.string.departure_text_last), shown()!!.text())
     }
 
@@ -574,7 +574,7 @@ class DepartureRemindersTest {
         departure = newDeparture()
         sync()
         val notification = shown()!!
-        assertTrue(notification.title().endsWith("· il y a 12 min"))
+        assertTrue(notification.title().endsWith("· il y a 12\u00A0min"))
         assertEquals(h + 15 * min, alarmWall(departureAlarm()!!))
     }
 

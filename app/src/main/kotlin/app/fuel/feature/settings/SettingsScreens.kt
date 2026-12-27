@@ -78,6 +78,8 @@ fun SettingsScreen(
     onOpenMethod: () -> Unit = {},
     values: SettingsMenuValues = SettingsMenuValues(),
     onShowPlanProductsChange: (Boolean) -> Unit = {},
+    /** Ticket 126 : interrupteur « Rappel de départ » (actif par défaut). */
+    onDepartureReminderChange: (Boolean) -> Unit = {},
     /** Ticket 054, plan B (`intervals.disabled=true`) : l'entrée Intervals.icu est masquée. */
     intervalsEnabled: Boolean = true
 ) {
@@ -87,6 +89,9 @@ fun SettingsScreen(
 
             // Ticket 081 : l'appui sur la ligne bascule l'interrupteur (pas encore lu : montré désactivé, un appui active).
             SettingsEntry.PlanProducts -> onShowPlanProductsChange(values.showPlanProducts != true)
+
+            // Ticket 126 : même motif ; couper retire alarmes et notification, rallumer les reprogramme.
+            SettingsEntry.DepartureReminder -> onDepartureReminderChange(values.departureReminder != true)
 
             // PRO-4 : information seulement (métrique seul au MVP).
             SettingsEntry.Units -> Unit
@@ -217,10 +222,13 @@ fun rememberSettingsMenuValues(
     val diagnostics = rememberReminderDiagnostics(scheduler)
     val planProductsFlow = remember(profiles) { profiles?.profile?.map { it.showPlanProducts } ?: flowOf(null) }
     val showPlanProducts by planProductsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val departureFlow = remember(profiles) { profiles?.profile?.map { it.departureReminderEnabled } ?: flowOf(null) }
+    val departureReminder by departureFlow.collectAsStateWithLifecycle(initialValue = null)
     return SettingsMenuValues(
         intervalsConnected = connected,
         reminders = diagnostics.health,
-        showPlanProducts = showPlanProducts
+        showPlanProducts = showPlanProducts,
+        departureReminder = departureReminder
     )
 }
 

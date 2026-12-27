@@ -150,6 +150,22 @@ class ScheduleScreenTest {
     }
 
     @Test
+    fun `126 notifications refused after saving says so, Set up opens the reminders screen`() {
+        var opened = 0
+        composeRule.setContent {
+            FuelTheme {
+                ScheduleContent(
+                    state().copy(dirty = false, hasSaved = true, message = ScheduleMessage.NOTIFICATIONS_REFUSED),
+                    ScheduleActions(onOpenReminderSettings = { opened++ })
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.departure_notifications_refused)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.reminders_fix)).performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun `composition leads to the schedule once the plan is saved`() {
         var opened = false
         composeRule.setContent {

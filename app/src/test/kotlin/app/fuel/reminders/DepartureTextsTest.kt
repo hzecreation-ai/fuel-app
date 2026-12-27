@@ -37,12 +37,21 @@ class DepartureTextsTest {
     @Test
     fun `first reminder, relaunches and the last one (design 126 section 3)`() {
         assertEquals("Départ prévu à 08:00", DepartureTexts.title(resources, h, h, zone))
-        assertEquals("Départ prévu à 08:00 · il y a 5 min", DepartureTexts.title(resources, h, h + 5 * min, zone))
-        assertEquals("Départ prévu à 08:00 · il y a 10 min", DepartureTexts.title(resources, h, h + 10 * min, zone))
-        assertEquals("Départ prévu à 08:00 · il y a 1 h", DepartureTexts.title(resources, h, h + 60 * min, zone))
-        assertEquals("Départ prévu à 08:00 · il y a 1 h 04", DepartureTexts.title(resources, h, h + 64 * min, zone))
+        assertEquals("Départ prévu à 08:00 · il y a 5\u00A0min", DepartureTexts.title(resources, h, h + 5 * min, zone))
+        assertEquals(
+            "Départ prévu à 08:00 · il y a 10\u00A0min",
+            DepartureTexts.title(resources, h, h + 10 * min, zone)
+        )
+        assertEquals("Départ prévu à 08:00 · il y a 1\u00A0h", DepartureTexts.title(resources, h, h + 60 * min, zone))
+        assertEquals(
+            "Départ prévu à 08:00 · il y a 1\u00A0h 04",
+            DepartureTexts.title(resources, h, h + 64 * min, zone)
+        )
         // Une alarme en avance de quelques secondes donne le bon chiffre.
-        assertEquals("Départ prévu à 08:00 · il y a 5 min", DepartureTexts.title(resources, h, h + 5 * min - 900, zone))
+        assertEquals(
+            "Départ prévu à 08:00 · il y a 5\u00A0min",
+            DepartureTexts.title(resources, h, h + 5 * min - 900, zone)
+        )
         assertEquals("Sortie longue · appuie sur Démarrer", DepartureTexts.text(resources, "Sortie longue", false))
         assertEquals("Dernier rappel · démarre depuis l'appli", DepartureTexts.text(resources, "Sortie longue", true))
     }

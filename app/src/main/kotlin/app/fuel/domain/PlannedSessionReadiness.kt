@@ -88,8 +88,12 @@ object PlannedSessionReadiness {
      */
     fun hasDepartureReminder(details: SessionDetails, today: LocalDate, zone: ZoneId): Boolean {
         val session = details.session
-        if (session.format != SessionFormat.SINGLE || !session.sport.remindersDuringEffort) return false
+        if (!departureKind(session)) return false
         if (session.status != SessionStatus.PLANNED || details.items.isEmpty()) return false
         return isReady(session, readiness(session, details), today, zone)
     }
+
+    /** Séance simple d'un sport avec rappels pendant l'effort : la seule sorte qui a un rappel de départ (D3). */
+    fun departureKind(session: SessionEntity): Boolean =
+        session.format == SessionFormat.SINGLE && session.sport.remindersDuringEffort
 }
