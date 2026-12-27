@@ -70,6 +70,15 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
 
     fun intakes(sessionId: Long): Flow<List<ScheduledIntakeEntity>> = dao.observeIntakes(sessionId)
 
+    /**
+     * Rappel de départ (ticket 126) : séances prévues à partir de [fromMs] et séance en cours, avec leurs détails ;
+     * émet à chaque écriture de ces séances, de leur plan ou de leurs prises.
+     */
+    fun departureCandidates(fromMs: Long): Flow<List<SessionDetails>> = dao.observeDepartureCandidates(fromMs)
+
+    /** Lecture unique de [departureCandidates]. */
+    suspend fun getDepartureCandidates(fromMs: Long): List<SessionDetails> = dao.getDepartureCandidates(fromMs)
+
     suspend fun activeSession(): SessionEntity? = dao.getActiveSession()
 
     /** Toutes les séances complètes, ordre chronologique (export, ticket 017). */

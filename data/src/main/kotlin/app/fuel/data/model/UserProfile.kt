@@ -18,6 +18,8 @@ import app.fuel.engine.SweatProfile
  *   planifiées de l'accueil ; désactivé par défaut (liste épurée de la direction J).
  * @property trainedGut réglage « intestin entraîné » (ticket 097) : le plafond des glucides vélo avec puissance monte à
  *   120 g/h à partir de 2 h 30 (au lieu de 90 g/h) ; désactivé par défaut.
+ * @property departureReminderEnabled réglage « Rappel de départ » (ticket 126, ADR 015) : notification à l'heure
+ *   prévue d'une séance prête, avec « Démarrer » ; **actif par défaut** (installation neuve et mise à jour).
  */
 data class UserProfile(
     val mainSport: Sport? = null,
@@ -32,7 +34,8 @@ data class UserProfile(
     val hydrationRhythmMin: Int = DEFAULT_HYDRATION_RHYTHM_MIN,
     val sipRemindersEnabled: Boolean = false,
     val showPlanProducts: Boolean = false,
-    val trainedGut: Boolean = false
+    val trainedGut: Boolean = false,
+    val departureReminderEnabled: Boolean = true
 ) {
     companion object {
         const val DEFAULT_REMINDER_INTERVAL_MIN: Int = 20

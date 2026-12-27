@@ -105,6 +105,28 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun `departure reminder is on by default, stored and kept after a restart (ticket 126)`() = runTest {
+        val file = file()
+        withRepository(file) { repository ->
+            // Installation neuve ou mise à jour : la clé n'existe pas, le rappel est actif.
+            assertEquals(true, repository.current().departureReminderEnabled)
+            assertEquals(
+                false,
+                repository.update {
+                    it.copy(departureReminderEnabled = false)
+                }.departureReminderEnabled
+            )
+            repository.update { it.copy(ftpW = 240) }
+            assertEquals(false, repository.current().departureReminderEnabled)
+        }
+        withRepository(file) { repository ->
+            assertEquals(false, repository.current().departureReminderEnabled)
+            repository.update { it.copy(departureReminderEnabled = true) }
+        }
+        withRepository(file) { assertEquals(true, it.current().departureReminderEnabled) }
+    }
+
+    @Test
     fun `profile survives an app restart`() = runTest {
         val file = file()
         val saved = UserProfile(
