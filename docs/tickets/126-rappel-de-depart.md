@@ -1,6 +1,6 @@
 # Ticket 126 — Rappel de départ : notification « Démarrer » à l'heure prévue
 
-- **Statut** : Maquette validée (27/12/2026) — 126-a (prototype) **en revue** (27/12/2026), essais Garmin G1 à G6 à faire par le porteur
+- **Statut** : **En revue** (27/12/2026) — 126-c, 126-d et 126-e développés sur `feature/126-rappel-depart` ; 126-f (essai complet sur S25 + montre) **non vérifié sur appareil**
 
 > **Décision du porteur du 27/12/2026 sur la maquette** (`docs/design/126-rappel-de-depart.md`) : « Oui, défauts OK ». Donc :
 > 1. Libellés **A** : « Démarrer » · « Dans 5 min » · « Ne plus rappeler », avec repli **C** « Stop rappels » en 3e action si la capture du S25 montre une coupe.
@@ -173,3 +173,45 @@ Prototype debug `feature/126-a-prototype` (f1f92a9b), relance réglée à 1 min 
 | G1-d — 265S pendant une activité ; G2 revibration ; G4 Doze ; G5 gants | Non faits (non bloquants) : à observer lors de la première vraie sortie avec la version livrée |
 
 **Conclusion** : le besoin est faisable tel quel sur le S25 et la Forerunner 265S. Aucune adaptation des libellés. Le développement (126-c à 126-f) peut partir.
+
+## Développement — 126-c, 126-d, 126-e (developpeur, 27/12/2026)
+Branche `feature/126-rappel-depart`, un commit par lot. Sources : décision du porteur du 27/12 (en tête), ADR 015 (acceptée), maquette 126.
+
+**126-c — domaine et données**
+- `domain/PlannedSessionReadiness` : lecture de préparation (`readiness`) et prédicat « prête » (`isReady`) **extraits** de `HomeViewModel.withDetails` et `PlannedSessionStart.canStart`, qui les appellent (règle de l'accueil inchangée, tests du 040 verts sans modification) ; `hasDepartureReminder` (D1 + D3 : séance simple, `Sport.remindersDuringEffort` ; ni natation, piscine ou eau libre, ni triathlon).
+- `UserProfile.departureReminderEnabled` (**vrai** par défaut), `ProfilePreferences` (clé absente = vrai), `BackupProfile` (absent d'une ancienne sauvegarde = vrai, format 2 inchangé).
+- `SessionDao.observeDepartureCandidates` / `getDepartureCandidates` (séances `PLANNED` à partir d'une heure, séance en cours, avec leurs détails), exposées par `SessionRepository`.
+
+**126-d — rappel, actions, observateur**
+- `reminders/DepartureCycle` (pur) : H, relances toutes les 5 min jusqu'à H+60 (jamais après la fin prévue : 8 relances pour 40 min), dernier rappel annoncé (« Dernier rappel · démarre depuis l'appli »), retrait 5 min après ; « Dans 5 min » relance 5 min après l'appui sans repousser la limite.
+- `reminders/DepartureReminders` : `sync()` idempotente, **une seule alarme** (`ReminderScheduler.scheduleDeparture` : `RTC_WAKEUP` à l'heure prévue, relances en `ELAPSED_REALTIME_WAKEUP`, variante A et repli `setWindow`), mémoire `shared_prefs/departure_reminder.xml` exclue des sauvegardes ; `start` / `snooze` / `stop` ; `observe` (Room + réglage), lancé par `FuelApplication`.
+- `reminders/DepartureNotifications` : canal « Départ » (haute importance, `VISIBILITY_PUBLIC`), titre « Départ prévu à 8:00 » puis « … · il y a 10 min », texte « Sortie longue · appuie sur Démarrer » (nom coupé à 18 caractères), 3 actions dans l'ordre avec icônes `ic_play`, `ic_snooze`, `ic_notifications_off`, `setAuthenticationRequired(false)`, balayage = `deleteIntent` ; confirmation « C'est parti » / « 1re prise à HH:MM » retirée après 2 min ; erreur « Séance non démarrée » / « Ouvre Kerozen pour voir pourquoi ». Textes dans `strings_departure.xml`.
+- Récepteurs : `AlarmReceiver.ACTION_DEPARTURE`, `NotificationActionReceiver.ACTION_DEPARTURE_START | SNOOZE | STOP | DISMISSED` ; `BootReceiver` + `TIME_SET`, `TIMEZONE_CHANGED` (reprogramme aussi les prises) ; ouverture de l'appli (`MainActivity`) ; « Supprimer toutes mes données » (`stopAllAndRun` annule l'alarme, `clearAll` ensuite).
+- « Démarrer » : vérifie que la séance est encore éligible (sinon erreur), puis `LiveSessionController.start` (échéancier calé sur l'appui ; double appui : un seul démarrage). Aucun autre chemin ne démarre une séance.
+
+**126-e — réglage, autorisation, aide**
+- Menu Réglages, groupe « Séances et rappels », entre « Rappels & batterie » et l'aide montre : ligne à interrupteur « Rappel de départ » / « Une notification à l'heure prévue pour démarrer. » (toute la ligne bascule, ≥ 56 dp). Couper : l'observateur retire alarme et notification ; rallumer : reprogrammées.
+- Demande anticipée de `POST_NOTIFICATIONS` (Android 13+) juste après l'enregistrement des horaires d'une séance concernée (réglage actif, autorisation manquante), et au rallumage de l'interrupteur ; accordée : `sync()` immédiat ; refusée sur l'écran Horaires : « Sans notifications, pas de rappel de départ ni de prise. » avec « Régler » vers « Rappels & batterie ».
+- « Rappels & batterie », notifications bloquées : « Bloquées : aucun rappel de prise ni de départ ».
+- Aide montre (RAP-2 CA3) : section « Rappel de départ » (relayé sur la montre avec ses boutons ; « certains compteurs ne la reçoivent pas : démarre alors depuis la montre ou le téléphone », sans nommer de modèle, essai Edge 1030 du 27/12) ; canaux « Prises » et « Départ » à laisser actifs. Site : entrée « Le rappel de départ » dans `site/aide.html`.
+- `docs/architecture.md` : § 5.1, § 8.3, § 9 « Rappel de départ » (renvoi ADR 015), historique 0.36.
+
+**Choix et écarts (à relire en revue)**
+1. Balayage à H+3 ⇒ relance à **H+8** (balayer = « Dans 5 min », décision du porteur).
+2. « Dans 5 min » quand la relance tomberait après la limite (appui après H+55) : **plus aucune relance**, la notification part (pas de relance plus tôt que demandé). Après « Dans 5 min » à H+2, les relances suivent à H+7, H+12… et le dernier rappel tombe à H+57.
+3. Démarrage annulé (BUG-155) **après un départ par la notification** : pas de nouveau rappel ce jour-là (CA3 du ticket, qui prime sur l'ADR § 3.3). Démarrage annulé après un départ **depuis l'appli avant l'heure** : la séance redevient prête et le rappel de l'heure prévue revient.
+4. Séance enregistrée après son heure : aucun rappel (D1 point 3) ; mémorisé par la liste des séances « préparées » avant leur heure.
+5. Vibration : réglée **par canal** depuis Android 8 ; le canal « Départ » a une seule vibration longue, donc le rappel et la confirmation vibrent pareil (« une vibration » de la maquette).
+6. Plusieurs séances : un seul rappel à la fois (la plus proche), comme l'ADR ; la suivante prend le relais.
+7. Interrupteur dans le menu Réglages (décision du porteur), pas dans « Rappels & batterie » (ADR). Icône de la ligne : la cloche de « Rappels & batterie » (pas de nouvelle icône dessinée).
+8. Refus des notifications au **rallumage** de l'interrupteur : demande système seule, sans message (le menu montre déjà la pastille « Bloqués » de « Rappels & batterie »).
+9. Tests Robolectric : l'observateur n'est pas lancé par `StrictFuelApplication` (un collecteur sans fin par test) ; il est testé à part (`DepartureWiringTest`, dont un test avec la vraie `FuelApplication`).
+10. Test instrumenté sur émulateur (ADR § 8) non écrit : le chemin réel `PendingIntent` → récepteur → `start` est couvert sous Robolectric (`DepartureWiringTest`).
+11. `site/aide.html` : publié sur Cloudflare Pages dès la fusion dans `develop`, donc avant la version qui contient le rappel ; au porteur de choisir le moment de la fusion.
+
+**Comment tester**
+- `./gradlew :app:testDebugUnitTest --tests 'app.fuel.reminders.Departure*' --tests 'app.fuel.domain.PlannedSessionReadinessTest' --tests 'app.fuel.feature.settings.*'` et `./gradlew :data:testDebugUnitTest --tests 'app.fuel.data.repository.DepartureCandidatesTest' --tests 'app.fuel.data.backup.BackupFormatTest' --tests 'app.fuel.data.prefs.ProfileRepositoryTest'`.
+- Appareil (126-f, **non vérifié sur appareil**) : installer `app/build/outputs/apk/debug/app-debug.apk` ; créer une séance vélo dans 10 min avec ravito et horaires ; verrouiller ; à l'heure : notification « Départ prévu à HH:MM », 3 actions ; tester « Dans 5 min » (revient 5 min après), balayage, « Ne plus rappeler », « Démarrer » depuis la montre (séance en cours, « C'est parti · 1re prise à … ») ; couper l'interrupteur (notification et alarme retirées) ; changer l'heure du téléphone ; redémarrer le téléphone pendant les relances. Puis la vraie séance du lendemain (CA15).
+
+**Non vérifié sur appareil** : 126-f (essai complet S25 + Forerunner 265S + Edge 1030, version réelle) reste à faire par le porteur avant la PR.
+
