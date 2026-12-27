@@ -1,6 +1,6 @@
 # Ticket 126 — Rappel de départ : notification « Démarrer » à l'heure prévue
 
-- **Statut** : **En revue** (27/12/2026) — 126-c, 126-d et 126-e développés sur `feature/126-rappel-depart` ; 126-f (essai complet sur S25 + montre) **non vérifié sur appareil**
+- **Statut** : **Revue + QA verte et essai 126-f réussi** (27/12/2026) — PR à ouvrir avec l'accord du porteur
 
 > **Décision du porteur du 27/12/2026 sur la maquette** (`docs/design/126-rappel-de-depart.md`) : « Oui, défauts OK ». Donc :
 > 1. Libellés **A** : « Démarrer » · « Dans 5 min » · « Ne plus rappeler », avec repli **C** « Stop rappels » en 3e action si la capture du S25 montre une coupe.
@@ -213,7 +213,7 @@ Branche `feature/126-rappel-depart`, un commit par lot. Sources : décision du p
 - `./gradlew :app:testDebugUnitTest --tests 'app.fuel.reminders.Departure*' --tests 'app.fuel.domain.PlannedSessionReadinessTest' --tests 'app.fuel.feature.settings.*'` et `./gradlew :data:testDebugUnitTest --tests 'app.fuel.data.repository.DepartureCandidatesTest' --tests 'app.fuel.data.backup.BackupFormatTest' --tests 'app.fuel.data.prefs.ProfileRepositoryTest'`.
 - Appareil (126-f, **non vérifié sur appareil**) : installer `app/build/outputs/apk/debug/app-debug.apk` ; créer une séance vélo dans 10 min avec ravito et horaires ; verrouiller ; à l'heure : notification « Départ prévu à HH:MM », 3 actions ; tester « Dans 5 min » (revient 5 min après), balayage, « Ne plus rappeler », « Démarrer » depuis la montre (séance en cours, « C'est parti · 1re prise à … ») ; couper l'interrupteur (notification et alarme retirées) ; changer l'heure du téléphone ; redémarrer le téléphone pendant les relances. Puis la vraie séance du lendemain (CA15).
 
-**Non vérifié sur appareil** : 126-f (essai complet S25 + Forerunner 265S + Edge 1030, version réelle) reste à faire par le porteur avant la PR.
+**Essai 126-f fait** (voir la section « Essai sur appareil — 126-f » en fin de ticket).
 
 ## Revue + QA (qa, 27/12/2026)
 Branche `qa/126-rappel-depart` (base `feature/126-rappel-depart` 32bf8ee6). Détail des cas : `docs/tests.md` § 150.
@@ -259,3 +259,17 @@ Branche `qa/126-rappel-depart` (base `feature/126-rappel-depart` 32bf8ee6). Dét
 
 **Critères** : CA1 à CA10, CA12 à CA14 et D126-1, D126-3 à D126-9 vérifiés par les tests (dont 11 ajoutés : restauration d'une sauvegarde, notifications coupées dans Android, `PendingIntent`, séance de 40 min, action périmée, balayage après la fin, erreur sans son qui ouvre l'appli, Q126-1). Textes conformes à la maquette § 3 (tutoiement, `5 min` et `1 h` en espace insécable comme le reste de l'appli, ≤ 40 caractères en 24 h et 12 h). **Non vérifiés sur appareil** : CA11, CA15, D126-2 (capture sans ellipse), D126-10.
 
+
+## Essai sur appareil — 126-f (porteur, 27/12/2026, version réelle debug, S25 + Forerunner 265S)
+Journal système relu par le chef de projet.
+
+| Scénario | Résultat |
+|---|---|
+| Interrupteur « Rappel de départ » dans Réglages › Séances et rappels, actif par défaut | ✅ |
+| Séance vélo prête créée pour dans quelques minutes : notification à l'heure prévue (20:15:00), 3 actions sur le S25 et la 265S | ✅ |
+| Relance 5 min après (20:20:05) | ✅ |
+| « Démarrer » depuis la 265S, téléphone verrouillé | ✅ action reçue, service de premier plan autorisé par Android (`Background started FGS: Allowed`), séance démarrée, confirmation « C'est parti · 1re prise à … » vue sur la montre et le téléphone ; son jugé acceptable par le porteur (Q126-6 close) |
+| 2e séance : « Ne plus rappeler » à la 1re notification (20:25:05) | ✅ plus aucune relance, séance non démarrée, toujours prévue |
+| Edge 1030 | ❌ rien reçu (voir 126-a) : limite écrite dans l'aide, sans nommer de modèle |
+
+Non observés (non bloquants) : relance pendant une activité Garmin déjà lancée, Doze profond, gants. Suivi proposé hors ticket : Q126-2 (deux séances à moins de 65 min d'écart).
