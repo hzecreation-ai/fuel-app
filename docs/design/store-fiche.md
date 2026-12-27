@@ -25,28 +25,29 @@ Pourquoi ne pas y ajouter la natation : nommer les quatre sports coûte 32 carac
 
 ## 3. Description longue (≤ 4 000 caractères)
 
-**3 966 caractères** (recompté par script le 11/12/2026, ticket 125), espaces et sauts de ligne compris (44 sauts de ligne) ; plafond 4 000, marge 34. Version du 11/12/2026 avec le triathlon (avant : 3 376 avec la natation, 2 766 sans). Le texte est en texte brut (la Play Console n'interprète pas le Markdown) ; les titres en capitales servent d'intertitres. Dans « « Pris » et « Sauté » », utiliser de préférence des espaces insécables autour des mots entre guillemets (même nombre de caractères).
+**3 994 caractères** (recompté par script le 27/12/2026, version 1.2.0) ; plafond 4 000, marge 6. Version du 27/12/2026 avec le rappel de départ (validée par le porteur : puce « Démarrer » en tête de « PENDANT L’EFFORT », quatre phrases raccourcies) ; version précédente du 11/12/2026 avec le triathlon : 3 966 (avant : 3 376 avec la natation, 2 766 sans). Le texte est en texte brut (la Play Console n'interprète pas le Markdown) ; les titres en capitales servent d'intertitres. Dans « « Pris » et « Sauté » », utiliser de préférence des espaces insécables autour des mots entre guillemets (même nombre de caractères).
 
 ```
-Kerozen calcule ce que tu dois prendre pendant tes sorties de vélo, de course à pied et de trail : glucides, eau et sodium, heure par heure. Il compose ton ravito avec tes propres produits, cale les horaires des prises et te les rappelle pendant l’effort. Il prépare aussi tes séances de natation, en piscine ou en eau libre, et tes triathlons.
+Kerozen calcule ce que tu dois prendre pendant tes sorties de vélo, de course à pied et de trail : glucides, eau et sodium. Il compose ton ravito avec tes propres produits, cale les horaires des prises et te les rappelle pendant l’effort. Il prépare aussi tes séances de natation, en piscine ou en eau libre, et tes triathlons.
 
 PRÉPARER AU CALME
-• Indique ton sport, la durée et l’intensité de ta séance : Kerozen estime tes besoins par heure et pour toute la sortie.
+• Indique ton sport, la durée et l’intensité de ta séance : Kerozen estime tes besoins par heure.
 • La chaleur compte : la météo du jour peut être récupérée automatiquement, ou saisie à la main.
 • Compose ton ravito avec tes gels, barres, boissons et pastilles, ou laisse l’appli proposer un plan à partir de tes favoris et de ton stock.
 • Des jauges montrent si tu es dans la cible, en dessous ou au-dessus.
 • Les prises sont réparties dans le temps, sur une frise que tu peux ajuster.
 
 PENDANT L’EFFORT
+• À l’heure prévue, une notification « Démarrer » : tu peux lancer ta séance depuis ton téléphone ou ta montre.
 • Un écran noir à gros chiffres, lisible d’un coup d’œil, même en plein soleil.
-• Le compte à rebours de la prochaine prise et ce qu’il faut prendre.
+• Le compte à rebours de la prochaine prise, et quoi prendre.
 • De grands boutons « Pris » et « Sauté », utilisables avec des gants.
 • Des rappels par notification, que ta montre ou ton compteur peut aussi afficher s’il reçoit les notifications du téléphone.
 
 APRÈS LA SÉANCE
 • Compare le réalisé au prévu pour chaque nutriment.
 • Note ton ressenti (effort, forme, digestion) pour ajuster les prochaines sorties.
-• Retrouve tes séances dans l’historique, filtrées par sport ou par période.
+• Retrouve tes séances dans l’historique.
 
 NATATION
 • En piscine, ou en eau libre sans ravitaillement, rien n’est prévu pendant la nage : Kerozen te donne des repères pour avant et après la séance.
