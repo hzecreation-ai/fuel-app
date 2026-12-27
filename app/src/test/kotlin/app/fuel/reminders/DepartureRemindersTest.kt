@@ -670,6 +670,60 @@ class DepartureRemindersTest {
         assertEquals(h + 45 * min, alarmWall(departureAlarm()!!))
     }
 
+    @Test
+    fun `second session at 8 32, 8 30 rings for 8 00 then 8 32 for the second, never twice (QA Q126-2)`() {
+        val first = ready()
+        val second = ready(startAt = h + 32 * min)
+        sync()
+        val rings = mutableListOf<Pair<Long, DepartureKey?>>()
+        while (clock.millis < h + 40 * min) {
+            val at = fire()
+            rings += at to shownKey()
+            assertTrue(notifications.activeNotifications.count { it.notification.channelId == "departure" } <= 1)
+        }
+        val expected = (0..6).map { h + it * 5 * min to key(first) } +
+            listOf(h + 32 * min to key(second), h + 37 * min to key(second), h + 42 * min to key(second))
+        assertEquals(expected, rings)
+        assertTrue(key(first) in DepartureStore(context).read().stopped)
+    }
+
+    @Test
+    fun `after the takeover, deleting or moving the 8 30 session does not bring back the 8 00 one (QA Q126-2)`() {
+        ready()
+        val second = ready(startAt = h + 30 * min)
+        val third = ready(startAt = h + 31 * min)
+        sync()
+        while (clock.millis < h + 31 * min) fire()
+        assertEquals(key(third), shownKey())
+        advanceTo(h + 33 * min)
+        runBlocking { sessions.delete(third) }
+        sync()
+        // La 8:30, remplacée par la 8:31, ne revient pas non plus.
+        assertNull(shown())
+        assertTrue(departureAlarms.isEmpty())
+        // Déplacée plus tard : nouvelle clé, nouveau rappel à sa nouvelle heure (ADR 015 Q3), toujours pas la 8:00.
+        runBlocking { sessions.update(sessions.get(second)!!.copy(plannedStartAt = h + 60 * min)) }
+        sync()
+        assertNull(shown())
+        assertEquals(h + 60 * min, alarmWall(departureAlarm()!!))
+        assertEquals(h + 60 * min, fire())
+        assertEquals(key(second), shownKey())
+    }
+
+    @Test
+    fun `two sessions at the same time, one notification only, stopping it brings nothing back (QA Q126-2)`() {
+        val first = ready()
+        ready()
+        sync()
+        assertEquals(h, fire())
+        assertEquals(key(first), shownKey())
+        assertEquals(1, notifications.activeNotifications.count { it.notification.channelId == "departure" })
+        advanceTo(h + 1 * min)
+        runBlocking { departure.stop(key(first)) }
+        assertNull(shown())
+        assertTrue(departureAlarms.isEmpty())
+    }
+
     // --- Réglage (CA12) et filets (CA2) ---
 
     @Test

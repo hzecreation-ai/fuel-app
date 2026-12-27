@@ -286,3 +286,23 @@ Tests ajoutés (`DepartureRemindersTest`, horloge simulée, 7) : sans appui (sui
 **Site** : point « Rappel de départ » ajouté au bloc « Pendant » de l'accueil (`site/index.html`) ; section de l'aide relue.
 
 **Comment tester** : `./gradlew :app:testDebugUnitTest --tests 'app.fuel.reminders.*'`. Sur appareil (facultatif) : deux séances vélo prêtes à 30 min d'écart, ne rien toucher : la notification passe à la 2e séance à son heure. **Non vérifié sur appareil.**
+
+## Revue + QA du correctif Q126-2 et du site (qa, 27/12/2026)
+Branche `qa/126-rappel-depart`, commits relus `b0d1a65e` (correctif) et `50d4cd42` (site). Détail : `docs/tests.md` § 150, Q-126-16 à Q-126-20.
+
+**Verdict : vert.** Aucun défaut.
+
+**Correctif** (`DepartureReminders.syncLocked`) : règle conforme à l'ADR 015 § 3.2 (la plus récente déjà à l'heure, sinon la prochaine). Revu :
+- CA sans régression : relances, fin à 1 h (retrait H+65), « Dans 5 min », « Ne plus rappeler », séance en cours prioritaire, déplacement, suppression : les 37 tests de `DepartureRemindersTest` et ceux de `DepartureQaTest` sont verts.
+- Pas de double sonnerie : une seule alarme (même `PendingIntent`), le minimum de la prochaine relance et de l'heure de la séance suivante ; si la relance de la 1re tombe pile à l'heure de la 2e (8:30), seule la 2e sonne.
+- Pas de séance qui revient après arrêt : la séance remplacée entre dans « arrêtées », son « Dans 5 min » est effacé.
+- Mêmes heures et clocks : relance et heure suivante en heure murale, l'une en `ELAPSED`, l'autre en `RTC` ; comparaison juste.
+- Remarque (pas un défaut, déjà le cas avant) : un recalcul sans alarme (ouverture de l'appli) entre 8:30:00 et l'arrivée de l'alarme de 8:30 affiche la 2e sans son et pose la relance à 8:35, comme pour une séance seule.
+
+Tests ajoutés par la QA (3, `DepartureRemindersTest`) : 2e séance hors de la grille des 5 min (8:00 et 8:32 : 8:30 pour la 1re, 8:32 pour la 2e, jamais deux) ; bascule en chaîne 8:00, 8:30, 8:31 puis 8:31 supprimée (rien ne revient) et 8:30 déplacée à 9:00 (nouveau rappel) ; deux séances à la même heure (une seule notification, l'arrêt ne fait rien revenir).
+
+**Site** : HTML équilibré (`index.html`, `aide.html`), symbole `#i-bell` présent et dans le style du sprite (trait 2, bouts arrondis, `currentColor`), badge `aria-hidden`, couleurs et classes inchangées (contrastes inchangés). Textes : tutoiement, `&nbsp;` avant `: ; » ` et après `«`, aucun chiffre de dose (seulement `5 min` et `1 h`). Exact par rapport au livré (« Démarrer » sans ouvrir l'appli, « Dans 5 min » 5 min plus tard, toutes les 5 min pendant 1 h, pas de natation ni de triathlon dans l'aide). Aucune mention des séances rapprochées (consigne du porteur du 27/12). Captures 360 et 1280 px relues : point en tête, 5e point seul sur sa ligne à 1280 px, rien ne déborde.
+
+**Suite Gradle** (`spotlessCheck :app:assembleDebug :app:compileReleaseKotlin :app:lintDebug :app:testDebugUnitTest`) : **verte**, app 2 915 tests (201 ignorés), 0 échec (2 905 + 7 du développeur + 3 de la QA).
+
+**Non vérifié sur appareil** : la bascule entre deux séances rapprochées (S25, 265S).

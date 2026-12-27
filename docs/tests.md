@@ -5324,7 +5324,12 @@ Tests du développeur : `DepartureRemindersTest` (27), `DepartureScheduleTest` (
 | Q-126-9 | « Dans 5 min » périmé d'une séance déplacée : sans effet sur le nouveau rappel | `DepartureQaTest` | vert |
 | Q-126-10 | Balayage signalé après la fin (retrait système) : mémoire, alarme et notification inchangées | `DepartureQaTest` | vert |
 | Q-126-11 | Erreur « Séance non démarrée » : sans action, sans son ni vibration, ouvre `MainActivity` (D126-5) | `DepartureQaTest` | vert |
-| Q-126-12 | Deux séances 8:00 et 8:30, aucun appui : la 2e n'est notifiée qu'à 9:05 | sondage (test temporaire retiré) | **constat mineur** (ticket, Q126-2, à trancher) |
+| Q-126-12 | Deux séances 8:00 et 8:30, aucun appui : la 2e n'est notifiée qu'à 9:05 | sondage (test temporaire retiré) | **corrigé le 27/12** (b0d1a65e) : bascule à 8:30, voir Q-126-16 |
+| Q-126-16 | Q126-2 corrigée : 8:00 et 8:30 sans appui (sonneries 8:00 … 8:25 pour la 1re, 8:30 … 9:30 pour la 2e, retrait 9:35, jamais 2 notifications) ; titre et son à 8:30 ; 8:00 arrêtée, repoussée à 8:32, démarrée puis finie, encore en cours à 8:30 ; la 1re ne revient pas après arrêt de la 2e | `DepartureRemindersTest` (7, développeur) | vert |
+| Q-126-17 | 2e séance hors de la grille des 5 min (8:00 et 8:32) : 8:30 sonne pour la 1re, 8:32 pour la 2e, puis 8:37, 8:42 ; jamais deux alarmes au même instant | `DepartureRemindersTest` (QA) | vert |
+| Q-126-18 | Bascule en chaîne (8:00, 8:30, 8:31) puis 8:31 supprimée : ni la 8:00 ni la 8:30 ne reviennent ; 8:30 déplacée à 9:00 : nouveau rappel à 9:00 (ADR 015 Q3) | `DepartureRemindersTest` (QA) | vert |
+| Q-126-19 | Deux séances à la même heure : une seule notification ; « Ne plus rappeler » ne fait pas revenir l'autre | `DepartureRemindersTest` (QA) | vert |
+| Q-126-20 | Site : point « Rappel de départ » (`#i-bell`) dans « Pendant », `.lead`, aide ; HTML équilibré, symboles présents, tutoiement, insécables, aucun chiffre de dose, `aria-hidden` sur le badge, pas de mention des séances rapprochées (consigne du porteur 27/12) ; captures 360 et 1280 px relues | lecture + script + Edge headless | OK |
 | Q-126-13 | Textes contre la maquette § 3 : tutoiement, espaces insécables `5 min`, `1 h`, ≤ 40 caractères en 24 h et 12 h | lecture + `DepartureTextsTest` | OK |
 | Q-126-14 | Code du prototype 126-a absent du livrable | `grep` | OK |
 | Q-126-15 | Suite `spotlessCheck :app:assembleDebug :app:compileReleaseKotlin :app:lintDebug :app:testDebugUnitTest` | Gradle | **verte** : app 2 905 (201 ignorés), 0 échec ; `data` : 19 échecs JCE (`SecretStore*`, `IntervalsAccountOAuthTest`), identiques sur `develop` |
