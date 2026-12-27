@@ -296,7 +296,7 @@ Branche `qa/126-rappel-depart`, commits relus `b0d1a65e` (correctif) et `50d4cd4
 - CA sans régression : relances, fin à 1 h (retrait H+65), « Dans 5 min », « Ne plus rappeler », séance en cours prioritaire, déplacement, suppression : les 37 tests de `DepartureRemindersTest` et ceux de `DepartureQaTest` sont verts.
 - Pas de double sonnerie : une seule alarme (même `PendingIntent`), le minimum de la prochaine relance et de l'heure de la séance suivante ; si la relance de la 1re tombe pile à l'heure de la 2e (8:30), seule la 2e sonne.
 - Pas de séance qui revient après arrêt : la séance remplacée entre dans « arrêtées », son « Dans 5 min » est effacé.
-- Mêmes heures et clocks : relance et heure suivante en heure murale, l'une en `ELAPSED`, l'autre en `RTC` ; comparaison juste.
+- Horloges : relance et heure suivante en heure murale, l'une en `ELAPSED`, l'autre en `RTC` ; comparaison juste.
 - Remarque (pas un défaut, déjà le cas avant) : un recalcul sans alarme (ouverture de l'appli) entre 8:30:00 et l'arrivée de l'alarme de 8:30 affiche la 2e sans son et pose la relance à 8:35, comme pour une séance seule.
 
 Tests ajoutés par la QA (3, `DepartureRemindersTest`) : 2e séance hors de la grille des 5 min (8:00 et 8:32 : 8:30 pour la 1re, 8:32 pour la 2e, jamais deux) ; bascule en chaîne 8:00, 8:30, 8:31 puis 8:31 supprimée (rien ne revient) et 8:30 déplacée à 9:00 (nouveau rappel) ; deux séances à la même heure (une seule notification, l'arrêt ne fait rien revenir).
