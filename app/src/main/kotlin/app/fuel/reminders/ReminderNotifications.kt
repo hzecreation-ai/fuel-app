@@ -65,7 +65,8 @@ object ReminderNotifications {
             enableVibration(false)
             setShowBadge(false)
         }
-        manager.createNotificationChannels(listOf(intakes, live))
+        // Ticket 126 : canal « Départ » du rappel de départ (réglable à part dans Android et Garmin Connect).
+        manager.createNotificationChannels(listOf(intakes, live, DepartureNotifications.channel(context)))
     }
 
     /** Autorisation d'exécution des notifications (Android 13+). */

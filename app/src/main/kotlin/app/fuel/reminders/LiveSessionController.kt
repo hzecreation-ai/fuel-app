@@ -504,6 +504,9 @@ class LiveSessionController(
         }
         // Alarme de test « dans 1 min » (Rappels & batterie) : elle sonnerait après l'effacement.
         scheduler.cancelTest()
+        // Ticket 126 (ADR 015 § 3.3) : alarme du rappel de départ, de la même manière ; sa notification et sa mémoire
+        // sont effacées ensuite (`DepartureReminders.clearAll`, après l'effacement).
+        scheduler.cancelDeparture()
         device.clear()
         effects.cancelReminders()
         _live.value = null

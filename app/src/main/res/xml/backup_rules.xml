@@ -5,6 +5,8 @@
 <full-backup-content>
     <!-- Appareil de la séance en cours (ticket 015) : propre à ce téléphone, où sont ses alarmes. -->
     <exclude domain="sharedpref" path="live_session.xml" />
+    <!-- Mémoire du rappel de départ (ticket 126, ADR 015 § 3.4) : propre à ce téléphone, comme ses alarmes. -->
+    <exclude domain="sharedpref" path="departure_reminder.xml" />
     <!-- Coffre à secrets (ticket 018, ADR 002) : DataStore chiffré et keyset Tink, jamais sauvegardés. -->
     <exclude domain="file" path="datastore/secret_store.preferences_pb" />
     <exclude domain="sharedpref" path="secret_keyset_prefs.xml" />

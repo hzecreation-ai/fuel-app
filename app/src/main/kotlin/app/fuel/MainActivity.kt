@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
             // Pas dans Application.onCreate : le processus démarre aussi pour les alarmes elles-mêmes.
             val container = (application as FuelApplication).container
             container.appScope.launch(CoroutineName("open-reschedule")) { container.liveSession.reschedule() }
+            // Ticket 126 (ADR 015 § 3.1) : même filet pour le rappel de départ.
+            container.appScope.launch(CoroutineName("open-departure")) { container.departureReminders.sync() }
         }
         enableEdgeToEdge()
         setContent {

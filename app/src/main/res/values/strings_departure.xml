@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rappel de départ (ticket 126, ADR 015, maquette docs/design/126-rappel-de-depart.md § 3). Titres et textes de
+    40 caractères au plus (relais montre / compteur, RAP-2 CA2) ; aucune dose ; libellés A validés par le porteur le
+    27/12/2026.
+-->
+<resources>
+    <string name="channel_departure_name">Départ</string>
+    <string name="channel_departure_description">Rappel à l\'heure de départ d\'une séance</string>
+
+    <string name="departure_title">Départ prévu à %1$s</string>
+    <string name="departure_title_late_min">Départ prévu à %1$s · il y a %2$d min</string>
+    <string name="departure_title_late_hour">Départ prévu à %1$s · il y a %2$d h</string>
+    <string name="departure_title_late_hour_min">Départ prévu à %1$s · il y a %2$d h %3$02d</string>
+    <string name="departure_text">%1$s · appuie sur Démarrer</string>
+    <string name="departure_text_last">Dernier rappel · démarre depuis l\'appli</string>
+
+    <string name="departure_action_start">Démarrer</string>
+    <string name="departure_action_snooze">Dans 5 min</string>
+    <string name="departure_action_stop">Ne plus rappeler</string>
+
+    <string name="departure_started_title">C\'est parti</string>
+    <string name="departure_started_text">1re prise à %1$s</string>
+    <string name="departure_failed_title">Séance non démarrée</string>
+    <string name="departure_failed_text">Ouvre Kerozen pour voir pourquoi</string>
+</resources>
