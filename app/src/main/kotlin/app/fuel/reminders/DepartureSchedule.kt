@@ -24,24 +24,28 @@ data class DepartureCycle(val startAt: Long, val limitAt: Long, val anchor: Long
     val removeAt: Long get() = lastAlertAt + RELAUNCH_MS
 
     /**
-     * Prochain rappel **après** [now] (tolérance [TOLERANCE_MS] : une alarme exacte en avance de quelques
+     * Prochain rappel **après** [now] (tolérance [tolerance] : une alarme exacte en avance de quelques
      * millisecondes ne refait pas sonner la même relance), `null` après le dernier.
      */
-    fun nextAlertAfter(now: Long): Long? {
-        val from = now + TOLERANCE_MS
+    fun nextAlertAfter(now: Long, tolerance: Long = TOLERANCE_MS): Long? {
+        val from = now + tolerance
         if (from < anchor) return anchor
         val next = anchor + ((from - anchor) / RELAUNCH_MS + 1) * RELAUNCH_MS
         return next.takeIf { it <= limitAt }
     }
 
-    /** Ce que le rappel doit montrer à [now], et l'heure de la prochaine alarme. */
-    fun phaseAt(now: Long): DeparturePhase = when {
-        now + TOLERANCE_MS < startAt -> DeparturePhase.Waiting(alarmAt = startAt)
+    /**
+     * Ce que le rappel doit montrer à [now], et l'heure de la prochaine alarme. [tolerance] : seulement pour le tir
+     * d'une alarme ; un recalcul sans alarme (ouverture de l'appli, écriture en base) juste avant l'heure prévue ou une
+     * relance ne doit ni afficher la notification sans son, ni sauter cette relance (revue + QA 126).
+     */
+    fun phaseAt(now: Long, tolerance: Long = TOLERANCE_MS): DeparturePhase = when {
+        now + tolerance < startAt -> DeparturePhase.Waiting(alarmAt = startAt)
 
-        now + TOLERANCE_MS < anchor -> DeparturePhase.Snoozed(alarmAt = anchor)
+        now + tolerance < anchor -> DeparturePhase.Snoozed(alarmAt = anchor)
 
         now < removeAt -> {
-            val next = nextAlertAfter(now)
+            val next = nextAlertAfter(now, tolerance)
             DeparturePhase.Showing(alarmAt = next ?: removeAt, last = next == null)
         }
 

@@ -239,8 +239,10 @@ class DepartureReminders(
         val today = LocalDate.now(clock)
         val eligible = candidates.filter { PlannedSessionReadiness.hasDepartureReminder(it, today, clock.zone) }
         memory = memory.copy(armed = memory.armed + eligible.filter { it.session.plannedStartAt > now }.map(::keyOf))
+        // Tolérance d'une alarme exacte en avance seulement au tir de l'alarme (revue + QA 126).
+        val tolerance = if (alert) DepartureCycle.TOLERANCE_MS else 0L
         val chosen = eligible.mapNotNull { details ->
-            active(details, memory, now)
+            active(details, memory, now, tolerance)
         }.minByOrNull { it.key.plannedStartAt }
         store.write(memory)
         if (chosen == null) {
@@ -251,12 +253,12 @@ class DepartureReminders(
     }
 
     /** Rappel en cours de [details] à [now], `null` s'il est arrêté, pas préparé avant l'heure ou terminé. */
-    private fun active(details: SessionDetails, memory: DepartureMemory, now: Long): ActiveDeparture? {
+    private fun active(details: SessionDetails, memory: DepartureMemory, now: Long, tolerance: Long): ActiveDeparture? {
         val key = keyOf(details)
         if (key in memory.stopped) return null
         if (key.plannedStartAt <= now && key !in memory.armed) return null
         val cycle = cycleOf(key, details.session.durationMin, memory)
-        val phase = cycle.phaseAt(now)
+        val phase = cycle.phaseAt(now, tolerance)
         return if (phase == DeparturePhase.Over) null else ActiveDeparture(key, details, cycle, phase)
     }
 
