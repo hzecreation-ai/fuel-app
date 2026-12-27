@@ -10,7 +10,7 @@
     <string name="reminders_status_ok">Les rappels sont prêts.</string>
     <string name="reminders_perm_notifications">Notifications</string>
     <string name="reminders_notifications_ok">Autorisées</string>
-    <string name="reminders_notifications_ko">Bloquées : aucun rappel ne s\'affichera</string>
+    <string name="reminders_notifications_ko">Bloquées : aucun rappel de prise ni de départ</string>
     <string name="reminders_perm_exact">Alarmes et rappels</string>
     <string name="reminders_exact_ok">Autorisées : rappels à l\'heure</string>
     <string name="reminders_exact_ko">Refusées : rappels jusqu\'à 10 min en retard</string>
@@ -40,7 +40,7 @@
     <string name="watch_garmin_step3">3. Dans la liste des applis dont les notifications sont transmises, autorise cette appli.</string>
     <string name="watch_garmin_step4">4. Garde la montre ou le compteur connecté au téléphone en Bluetooth pendant la sortie.</string>
     <string name="watch_phone_title">Côté téléphone</string>
-    <string name="watch_phone_text">Laisse actif le canal « Prises » : c\'est lui qui est relayé. Le canal « Séance en cours » (chrono, sans son) peut être coupé dans l\'appli de la montre pour ne pas l\'encombrer.</string>
+    <string name="watch_phone_text">Laisse actifs les canaux « Prises » et « Départ » : ce sont eux qui sont relayés. Le canal « Séance en cours » (chrono, sans son) peut être coupé dans l\'appli de la montre pour ne pas l\'encombrer.</string>
     <string name="watch_open_notifications">Réglages des notifications de l\'appli</string>
     <string name="watch_other_title">Autres marques</string>
     <string name="watch_other_text">Cherche le réglage des notifications du téléphone dans l\'appli de ta montre ou de ton compteur et autorise cette appli.</string>

@@ -19,7 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -132,9 +134,19 @@ internal fun TriathlonScheduleContent(state: ScheduleUiState, actions: ScheduleA
                 ScheduleMessage.WRITE_FAILED -> R.string.schedule_write_failed
                 ScheduleMessage.DEFAULT_INTERVAL_SAVED -> R.string.schedule_default_saved
                 ScheduleMessage.DEFAULT_RHYTHM_SAVED -> R.string.schedule_default_rhythm_saved
+                ScheduleMessage.NOTIFICATIONS_REFUSED -> R.string.departure_notifications_refused
             }
         )
-        scope.launch { snackbar.showSnackbar(text) }
+        // Ticket 126 : « Régler » ouvre « Rappels & batterie » après un refus des notifications.
+        val settings = actions.onOpenReminderSettings.takeIf { message == ScheduleMessage.NOTIFICATIONS_REFUSED }
+        scope.launch {
+            val result = snackbar.showSnackbar(
+                text,
+                actionLabel = settings?.let { resources.getString(R.string.reminders_fix) },
+                duration = if (settings != null) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) settings?.invoke()
+        }
         actions.onMessageShown()
     }
     val unsaved = state.hasUnsavedChanges

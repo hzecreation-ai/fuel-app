@@ -39,6 +39,13 @@ class StrictFuelApplication :
 
     override fun createBackgroundReporter(): BackgroundErrorReporter = backgroundErrors
 
+    /**
+     * Ticket 126 : l'observateur du rappel de départ (collecteur sans fin) n'est pas lancé pour chaque test ; les tests
+     * du rappel le lancent eux-mêmes (`DepartureReminders.observe`), et `DepartureObserverStartTest` vérifie que
+     * l'appli réelle le lance.
+     */
+    override fun startDepartureObserver() = Unit
+
     override fun beforeTest(method: Method) = Unit
 
     override fun prepareTest(test: Any) = Unit

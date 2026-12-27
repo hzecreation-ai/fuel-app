@@ -382,6 +382,13 @@ fun WatchHelpScreen(onBack: () -> Unit, onOpenNotificationSettings: () -> Unit) 
                 R.string.watch_garmin_step3,
                 R.string.watch_garmin_step4
             ).forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
+            // Ticket 126 (RAP-2 CA3) : rappel de départ relayé avec ses actions ; limite des compteurs sans le nommer.
+            SectionHeader(R.string.watch_departure_title)
+            listOf(
+                R.string.watch_departure_text,
+                R.string.watch_departure_text_more,
+                R.string.watch_departure_devices
+            ).forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
             SectionHeader(R.string.watch_phone_title)
             Text(stringResource(R.string.watch_phone_text), style = MaterialTheme.typography.bodyLarge)
             FuelButton(

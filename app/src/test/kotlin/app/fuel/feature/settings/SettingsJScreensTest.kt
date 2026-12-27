@@ -107,6 +107,29 @@ class SettingsJScreensTest {
     }
 
     @Test
+    fun `126 the departure reminder switch is in sessions and reminders, its whole line toggles it`() {
+        val changes = mutableListOf<Boolean>()
+        val values = mutableStateOf(SettingsMenuValues(departureReminder = true))
+        composeRule.setContent {
+            FuelTheme {
+                SettingsScreen(
+                    onOpenProfile = {},
+                    onOpenAbout = {},
+                    values = values.value,
+                    onDepartureReminderChange = { changes += it }
+                )
+            }
+        }
+        val line = composeRule.onNode(hasText(text(R.string.settings_departure_reminder)) and hasClickAction())
+        line.performScrollTo().assertHeightIsAtLeast(FuelDimens.listItemMin).assertIsOn().performClick()
+        values.value = SettingsMenuValues(departureReminder = false)
+        composeRule.waitForIdle()
+        line.assertIsOff().performClick()
+        assertEquals(listOf(false, true), changes)
+        composeRule.onNodeWithText(text(R.string.settings_departure_reminder_summary)).assertExists()
+    }
+
+    @Test
     fun `menu shows the current values as pills`() {
         composeRule.setContent {
             FuelTheme {

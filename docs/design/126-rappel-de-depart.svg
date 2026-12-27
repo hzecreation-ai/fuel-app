@@ -1,0 +1,354 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2760" height="940" viewBox="0 0 2760 940">
+  <title>Maquette 126 — Rappel de départ (notification, relances, montre, compteur, confirmation, réglage)</title>
+  <defs>
+    <linearGradient id="lock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1E2735"/>
+      <stop offset="1" stop-color="#090B10"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text { font-family: Roboto, "Segoe UI", Arial, sans-serif; }
+    .band { font-size: 15px; font-weight: 700; fill: #F5F7F5; }
+    .hd { font-size: 11.5px; fill: #B8BCC2; }
+    .tt { font-size: 14.5px; font-weight: 700; fill: #F2F2F2; }
+    .tx { font-size: 13px; fill: #D0D4D8; }
+    .ac { font-size: 12.5px; font-weight: 700; fill: #C8F03C; text-anchor: middle; }
+    .lb { font-size: 13px; font-weight: 700; fill: #F5F7F5; }
+    .nt { font-size: 11.5px; fill: #D0D4D8; }
+    .ok { font-size: 11.5px; fill: #5BE38A; }
+    .warn { font-size: 11.5px; fill: #FFE066; }
+    .nd { font-size: 12px; fill: #0E1113; }
+    .ndb { font-size: 12.5px; font-weight: 700; fill: #0E1113; }
+    .slot { fill: none; stroke: #5A6068; stroke-width: 1; stroke-dasharray: 3 3; }
+  </style>
+
+  <rect width="2760" height="940" fill="#E7E8EC"/>
+  <text x="30" y="40" font-size="22" font-weight="700" fill="#0E1113">Kerozen · Ticket 126 « Rappel de départ » — maquette à valider par le porteur avant le code</text>
+  <text x="30" y="70" font-size="14" fill="#4A5058">Exemple : « Sortie longue », vélo 4 h, prévue lundi 28/12 à 8:00, 1re prise à 8:20 (toutes les 20 min, 12 prises). Natation et triathlon : pas de rappel de départ.</text>
+
+  <!-- ============ 1 · ÉCRAN VERROUILLÉ ============ -->
+  <rect x="30" y="96" width="360" height="780" rx="20" fill="url(#lock)"/>
+  <rect x="30" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="30" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="46" y="124" class="band">1 · Écran verrouillé, 8:00</text>
+
+  <text x="210" y="250" font-size="76" font-weight="300" fill="#F5F7F5" text-anchor="middle">8:00</text>
+  <text x="210" y="282" font-size="15" fill="#D8DCE2" text-anchor="middle">lun. 28 décembre</text>
+
+  <rect x="40" y="318" width="340" height="150" rx="22" fill="#24272B"/>
+  <circle cx="62" cy="342" r="9" fill="#C8F03C"/>
+  <text x="78" y="346" class="hd">Kerozen · Départ · maintenant</text>
+  <text x="54" y="376" class="tt">Départ prévu à 8:00</text>
+  <text x="54" y="397" class="tx">Sortie longue · appuie sur Démarrer</text>
+  <text x="91" y="446" class="ac">Démarrer</text>
+  <text x="170" y="446" class="ac">Dans 5 min</text>
+  <text x="274" y="446" class="ac">Ne plus rappeler</text>
+
+  <rect x="40" y="488" width="340" height="132" rx="10" fill="#FFFFFF"/>
+  <text x="52" y="508" class="ndb">Ce que dit la notification</text>
+  <text x="52" y="528" class="nd">Titre 20 car., texte 35 car. (40 au plus).</text>
+  <text x="52" y="546" class="nd">Son + vibration, canal « Départ », visible</text>
+  <text x="52" y="564" class="nd">écran verrouillé. Aucune dose.</text>
+  <text x="52" y="586" class="nd">Si One UI montre la carte repliée : un appui</text>
+  <text x="52" y="604" class="nd">ou un glissé vers le bas fait voir les 3 actions.</text>
+
+  <rect x="40" y="636" width="340" height="96" rx="10" fill="#FFFFFF"/>
+  <text x="52" y="656" class="ndb">Icônes des actions (pour la montre)</text>
+  <text x="52" y="676" class="nd">Démarrer : triangle « lecture »</text>
+  <text x="52" y="694" class="nd">2e action : réveil « snooze »</text>
+  <text x="52" y="712" class="nd">3e action : cloche barrée</text>
+
+  <circle cx="74" cy="830" r="20" fill="#FFFFFF" fill-opacity="0.12"/>
+  <circle cx="346" cy="830" r="20" fill="#FFFFFF" fill-opacity="0.12"/>
+
+  <!-- ============ 2 · VOLET DÉPLIÉ, 3 JEUX DE LIBELLÉS ============ -->
+  <rect x="420" y="96" width="360" height="780" rx="20" fill="#0F1114"/>
+  <rect x="420" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="420" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="436" y="124" class="band">2 · Volet déplié : libellés à trancher</text>
+  <text x="436" y="164" class="hd">Largeur réelle du S25 : 355 dp pour les 3 boutons</text>
+
+  <!-- A -->
+  <text x="436" y="194" class="lb">A · Proposé par le PO (défaut)</text>
+  <rect x="430" y="204" width="340" height="124" rx="22" fill="#24272B"/>
+  <circle cx="452" cy="224" r="9" fill="#C8F03C"/>
+  <text x="468" y="228" class="hd">Kerozen · Départ · maintenant</text>
+  <text x="444" y="256" class="tt">Départ prévu à 8:00</text>
+  <text x="444" y="276" class="tx">Sortie longue · appuie sur Démarrer</text>
+  <rect x="444" y="292" width="74" height="28" class="slot"/>
+  <rect x="518" y="292" width="84" height="28" class="slot"/>
+  <rect x="602" y="292" width="124" height="28" class="slot"/>
+  <text x="481" y="310" class="ac">Démarrer</text>
+  <text x="560" y="310" class="ac">Dans 5 min</text>
+  <text x="664" y="310" class="ac">Ne plus rappeler</text>
+  <rect x="444" y="340" width="311" height="8" rx="4" fill="#2A3037"/>
+  <rect x="444" y="340" width="282" height="8" rx="4" fill="#5BE38A"/>
+  <text x="444" y="364" class="ok">✓ 322 dp sur 355 : tient (police par défaut)</text>
+  <text x="444" y="382" class="warn">▲ Police agrandie : « Ne plus rappel… » coupé</text>
+
+  <!-- B -->
+  <text x="436" y="418" class="lb">B · Tes mots</text>
+  <rect x="430" y="428" width="340" height="124" rx="22" fill="#24272B"/>
+  <circle cx="452" cy="448" r="9" fill="#C8F03C"/>
+  <text x="468" y="452" class="hd">Kerozen · Départ · maintenant</text>
+  <text x="444" y="480" class="tt">Départ prévu à 8:00</text>
+  <text x="444" y="500" class="tx">Sortie longue · appuie sur Démarrer</text>
+  <rect x="444" y="516" width="74" height="28" class="slot"/>
+  <rect x="518" y="516" width="73" height="28" class="slot"/>
+  <rect x="591" y="516" width="67" height="28" class="slot"/>
+  <text x="481" y="534" class="ac">Démarrer</text>
+  <text x="554" y="534" class="ac">Relancer</text>
+  <text x="624" y="534" class="ac">Annuler</text>
+  <rect x="444" y="564" width="311" height="8" rx="4" fill="#2A3037"/>
+  <rect x="444" y="564" width="214" height="8" rx="4" fill="#5BE38A"/>
+  <text x="444" y="588" class="ok">✓ 244 dp sur 355 : large marge</text>
+  <text x="444" y="606" class="warn">▲ Se lit « relancer / annuler la séance » ?</text>
+
+  <!-- C -->
+  <text x="436" y="642" class="lb">C · Repli si A est coupé</text>
+  <rect x="430" y="652" width="340" height="124" rx="22" fill="#24272B"/>
+  <circle cx="452" cy="672" r="9" fill="#C8F03C"/>
+  <text x="468" y="676" class="hd">Kerozen · Départ · maintenant</text>
+  <text x="444" y="704" class="tt">Départ prévu à 8:00</text>
+  <text x="444" y="724" class="tx">Sortie longue · appuie sur Démarrer</text>
+  <rect x="444" y="740" width="74" height="28" class="slot"/>
+  <rect x="518" y="740" width="84" height="28" class="slot"/>
+  <rect x="602" y="740" width="98" height="28" class="slot"/>
+  <text x="481" y="758" class="ac">Démarrer</text>
+  <text x="560" y="758" class="ac">Dans 5 min</text>
+  <text x="651" y="758" class="ac">Stop rappels</text>
+  <rect x="444" y="788" width="311" height="8" rx="4" fill="#2A3037"/>
+  <rect x="444" y="788" width="256" height="8" rx="4" fill="#5BE38A"/>
+  <text x="444" y="812" class="ok">✓ 293 dp sur 355 : tient, même agrandie</text>
+  <text x="444" y="830" class="nt">Pointillés : place prise par chaque bouton.</text>
+  <text x="444" y="848" class="nt">Largeurs estimées, capture du S25 à faire (CA15).</text>
+
+  <!-- ============ 3 · RELANCES ET FIN ============ -->
+  <rect x="810" y="96" width="360" height="780" rx="20" fill="#0F1114"/>
+  <rect x="810" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="810" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="826" y="124" class="band">3 · Relances toutes les 5 min, puis fin</text>
+
+  <line x1="830" y1="174" x2="1150" y2="174" stroke="#5A6068" stroke-width="2"/>
+  <circle cx="834" cy="174" r="5.5" fill="#C8F03C"/>
+  <g fill="#F5F7F5">
+    <circle cx="858" cy="174" r="3.5"/><circle cx="882" cy="174" r="3.5"/><circle cx="906" cy="174" r="3.5"/>
+    <circle cx="930" cy="174" r="3.5"/><circle cx="954" cy="174" r="3.5"/><circle cx="978" cy="174" r="3.5"/>
+    <circle cx="1002" cy="174" r="3.5"/><circle cx="1026" cy="174" r="3.5"/><circle cx="1050" cy="174" r="3.5"/>
+    <circle cx="1074" cy="174" r="3.5"/><circle cx="1098" cy="174" r="3.5"/><circle cx="1122" cy="174" r="3.5"/>
+  </g>
+  <text x="1146" y="179" font-size="14" font-weight="700" fill="#FF7A6E" text-anchor="middle">×</text>
+  <text x="1146" y="162" class="nt" text-anchor="middle">9:05</text>
+  <text x="834" y="194" class="nt" text-anchor="middle">8:00</text>
+  <text x="978" y="194" class="nt" text-anchor="middle">8:30</text>
+  <text x="1122" y="194" class="nt" text-anchor="middle">9:00</text>
+  <text x="826" y="216" class="nt">Un point = son + vibration (1 rappel + 12 relances).</text>
+  <text x="826" y="232" class="nt">2e action ou balayage : +5 min, jamais après 9:00.</text>
+
+  <text x="826" y="260" class="lb">8:05 · relance (même notification)</text>
+  <rect x="820" y="270" width="340" height="124" rx="22" fill="#24272B"/>
+  <circle cx="842" cy="290" r="9" fill="#C8F03C"/>
+  <text x="858" y="294" class="hd">Kerozen · Départ · 8:05</text>
+  <text x="834" y="322" class="tt">Départ prévu à 8:00 · il y a 5 min</text>
+  <text x="834" y="342" class="tx">Sortie longue · appuie sur Démarrer</text>
+  <text x="871" y="376" class="ac">Démarrer</text>
+  <text x="950" y="376" class="ac">Dans 5 min</text>
+  <text x="1054" y="376" class="ac">Ne plus rappeler</text>
+
+  <text x="826" y="422" class="lb">9:00 · dernier rappel</text>
+  <rect x="820" y="432" width="340" height="124" rx="22" fill="#24272B"/>
+  <circle cx="842" cy="452" r="9" fill="#C8F03C"/>
+  <text x="858" y="456" class="hd">Kerozen · Départ · 9:00</text>
+  <text x="834" y="484" class="tt">Départ prévu à 8:00 · il y a 1 h</text>
+  <text x="834" y="504" class="tx">Dernier rappel · démarre depuis l'appli</text>
+  <text x="871" y="538" class="ac">Démarrer</text>
+  <text x="950" y="538" class="ac">Dans 5 min</text>
+  <text x="1054" y="538" class="ac">Ne plus rappeler</text>
+
+  <text x="826" y="582" class="lb">9:05 · notification retirée, accueil inchangé</text>
+  <rect x="820" y="594" width="340" height="272" rx="18" fill="#0A0C0F" stroke="#2A3037"/>
+  <text x="836" y="626" font-size="20" font-weight="800" fill="#C8F03C">Aujourd'hui à 8:00,</text>
+  <text x="836" y="650" font-size="20" font-weight="800" fill="#F5F7F5">tu roules 4 h.</text>
+  <rect x="832" y="664" width="316" height="146" rx="24" fill="#1F252A"/>
+  <text x="848" y="694" font-size="16" font-weight="700" fill="#F5F7F5">Sortie longue</text>
+  <rect x="1066" y="677" width="70" height="24" rx="12" fill="#173A28"/>
+  <text x="1101" y="694" font-size="12" font-weight="700" fill="#5BE38A" text-anchor="middle">✓ Prête</text>
+  <text x="848" y="716" font-size="13" fill="#A0A8B0">Vélo · 4 h · 12 prises</text>
+  <rect x="840" y="742" width="104" height="54" rx="27" fill="#36451A"/>
+  <text x="892" y="774" font-size="13" font-weight="700" fill="#C8F03C" text-anchor="middle">Voir le plan</text>
+  <rect x="948" y="742" width="192" height="54" rx="27" fill="#C8F03C"/>
+  <text x="1044" y="775" font-size="16" font-weight="700" fill="#0A0C0F" text-anchor="middle">▶ Démarrer</text>
+  <text x="836" y="834" class="nt">Rien de nouveau sur l'accueil : ▶ reste là ;</text>
+  <text x="836" y="851" class="nt">demain, la séance passe « Pas démarrée ».</text>
+
+  <!-- ============ 4 · FORERUNNER 265S ============ -->
+  <rect x="1200" y="96" width="360" height="780" rx="20" fill="#FFFFFF"/>
+  <rect x="1200" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="1200" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="1216" y="124" class="band">4 · Montre Forerunner 265S</text>
+  <rect x="1212" y="150" width="336" height="50" rx="10" fill="#FCE3E0"/>
+  <text x="1224" y="171" font-size="13" font-weight="700" fill="#B3261E">À confirmer par l'essai 126-a</text>
+  <text x="1224" y="190" font-size="12" fill="#B3261E">Actions sur la montre : non documenté par Garmin</text>
+
+  <rect x="1266" y="270" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <rect x="1266" y="336" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <rect x="1484" y="262" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <rect x="1484" y="344" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <circle cx="1380" cy="318" r="108" fill="#2A2E33"/>
+  <circle cx="1380" cy="318" r="96" fill="#000000"/>
+  <text x="1380" y="264" font-size="11" fill="#A0A8B0" text-anchor="middle">Kerozen</text>
+  <text x="1380" y="298" font-size="19" font-weight="700" fill="#F5F7F5" text-anchor="middle">Départ prévu</text>
+  <text x="1380" y="322" font-size="19" font-weight="700" fill="#F5F7F5" text-anchor="middle">à 8:00</text>
+  <text x="1380" y="350" font-size="13" fill="#C8C8C8" text-anchor="middle">Sortie longue ·</text>
+  <text x="1380" y="368" font-size="13" fill="#C8C8C8" text-anchor="middle">appuie sur Démarrer</text>
+  <text x="1380" y="450" class="ndb" text-anchor="middle">① Elle arrive : vibration, titre, texte</text>
+
+  <rect x="1266" y="524" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <rect x="1266" y="590" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <rect x="1484" y="516" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <rect x="1484" y="598" width="10" height="26" rx="3" fill="#2A2E33"/>
+  <circle cx="1380" cy="572" r="108" fill="#2A2E33"/>
+  <circle cx="1380" cy="572" r="96" fill="#000000"/>
+  <text x="1380" y="514" font-size="11" fill="#A0A8B0" text-anchor="middle">Options</text>
+  <rect x="1302" y="524" width="156" height="30" rx="15" fill="#C8F03C"/>
+  <text x="1380" y="545" font-size="16" font-weight="700" fill="#0A0C0F" text-anchor="middle">Démarrer</text>
+  <text x="1380" y="582" font-size="16" fill="#F5F7F5" text-anchor="middle">Dans 5 min</text>
+  <text x="1380" y="614" font-size="16" fill="#F5F7F5" text-anchor="middle">Ne plus rappeler</text>
+  <text x="1380" y="646" font-size="16" fill="#A0A8B0" text-anchor="middle">Effacer</text>
+  <text x="1380" y="704" class="ndb" text-anchor="middle">② START : liste des actions</text>
+  <text x="1380" y="722" class="nd" text-anchor="middle">ordre, libellés, nombre d'appuis : à relever</text>
+
+  <text x="1216" y="756" class="ndb">Avec tes mots : Démarrer · Relancer · Annuler</text>
+  <text x="1216" y="778" class="nd">« Effacer » (ajouté par Garmin) = balayage :</text>
+  <text x="1216" y="796" class="nd">les relances continuent.</text>
+  <text x="1216" y="820" class="nd">Si la montre n'affiche pas les actions : lecture</text>
+  <text x="1216" y="838" class="nd">seule, on démarre sur le téléphone.</text>
+
+  <!-- ============ 5 · EDGE 1030 ============ -->
+  <rect x="1590" y="96" width="360" height="780" rx="20" fill="#FFFFFF"/>
+  <rect x="1590" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="1590" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="1606" y="124" class="band">5 · Compteur Edge 1030</text>
+  <rect x="1602" y="150" width="336" height="50" rx="10" fill="#FCE3E0"/>
+  <text x="1614" y="171" font-size="13" font-weight="700" fill="#B3261E">À confirmer par l'essai 126-a</text>
+  <text x="1614" y="190" font-size="12" fill="#B3261E">Probablement texte seul, sans action</text>
+
+  <rect x="1665" y="222" width="210" height="380" rx="26" fill="#2A2E33"/>
+  <rect x="1681" y="244" width="178" height="290" rx="6" fill="#E9ECE6"/>
+  <path d="M1681 470 C1730 440 1760 500 1859 430" stroke="#B8BCC2" stroke-width="6" fill="none"/>
+  <path d="M1740 534 L1790 380" stroke="#CFD3CC" stroke-width="5" fill="none"/>
+  <rect x="1691" y="380" width="78" height="40" rx="4" fill="#FFFFFF"/>
+  <rect x="1773" y="380" width="78" height="40" rx="4" fill="#FFFFFF"/>
+  <rect x="1681" y="244" width="178" height="104" rx="6" fill="#14171A"/>
+  <text x="1691" y="263" font-size="11" fill="#A0A8B0">Kerozen</text>
+  <text x="1691" y="287" font-size="15" font-weight="700" fill="#F5F7F5">Départ prévu à 8:00</text>
+  <text x="1691" y="310" font-size="13" fill="#D0D4D8">Sortie longue · appuie</text>
+  <text x="1691" y="328" font-size="13" fill="#D0D4D8">sur Démarrer</text>
+  <rect x="1700" y="560" width="40" height="14" rx="5" fill="#4A5058"/>
+  <rect x="1800" y="560" width="40" height="14" rx="5" fill="#4A5058"/>
+  <text x="1770" y="644" class="ndb" text-anchor="middle">Bandeau de quelques secondes, sans bouton</text>
+
+  <text x="1606" y="684" class="nd">On démarre depuis la montre ou le téléphone.</text>
+  <text x="1606" y="702" class="nd">Le titre seul suffit : il donne l'heure prévue.</text>
+  <text x="1606" y="726" class="nd">Pendant une activité déjà lancée : à relever</text>
+  <text x="1606" y="744" class="nd">(bandeau, durée, revibre-t-il à 8:05 ?).</text>
+  <text x="1606" y="768" class="nd">Aide : « Sur le compteur, la notification</text>
+  <text x="1606" y="786" class="nd">s'affiche sans bouton. »</text>
+
+  <!-- ============ 6 · APRÈS DÉMARRER ============ -->
+  <rect x="1980" y="96" width="360" height="780" rx="20" fill="#0F1114"/>
+  <rect x="1980" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="1980" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="1996" y="124" class="band">6 · Après « Démarrer »</text>
+
+  <text x="1996" y="166" class="lb">Téléphone, juste après l'appui</text>
+  <rect x="1990" y="176" width="340" height="96" rx="22" fill="#24272B"/>
+  <circle cx="2012" cy="196" r="9" fill="#C8F03C"/>
+  <text x="2028" y="200" class="hd">Kerozen · Départ · 8:00</text>
+  <text x="2004" y="230" class="tt">C'est parti</text>
+  <text x="2004" y="251" class="tx">1re prise à 8:20</text>
+  <text x="1996" y="292" class="nt">1 vibration, retirée seule après 2 min.</text>
+
+  <rect x="1990" y="304" width="340" height="96" rx="22" fill="#1B1E22"/>
+  <circle cx="2012" cy="324" r="9" fill="#5A6068"/>
+  <text x="2028" y="328" class="hd">Kerozen · Séance en cours · 0:01</text>
+  <text x="2004" y="358" class="tt">Prochaine : 1 gel + 150 mL · 19 min</text>
+  <text x="2004" y="379" class="tx">Pris · Sauté · Pause</text>
+  <text x="1996" y="420" class="nt">Existante (015) : silencieuse, non relayée.</text>
+
+  <text x="1996" y="452" class="lb">Montre (à confirmer, 126-a)</text>
+  <circle cx="2160" cy="560" r="92" fill="#2A2E33" stroke="#5A6068"/>
+  <circle cx="2160" cy="560" r="82" fill="#000000"/>
+  <text x="2160" y="512" font-size="11" fill="#A0A8B0" text-anchor="middle">Kerozen</text>
+  <text x="2160" y="556" font-size="22" font-weight="700" fill="#F5F7F5" text-anchor="middle">C'est parti</text>
+  <text x="2160" y="584" font-size="15" font-weight="700" fill="#C8F03C" text-anchor="middle">1re prise</text>
+  <text x="2160" y="604" font-size="15" font-weight="700" fill="#C8F03C" text-anchor="middle">à 8:20</text>
+
+  <text x="1996" y="684" class="lb">Si rien ne démarre</text>
+  <rect x="1990" y="694" width="340" height="96" rx="22" fill="#24272B"/>
+  <circle cx="2012" cy="714" r="9" fill="#C8F03C"/>
+  <text x="2028" y="718" class="hd">Kerozen · Départ · 8:00</text>
+  <text x="2004" y="748" class="tt">Séance non démarrée</text>
+  <text x="2004" y="769" class="tx">Ouvre Kerozen pour voir pourquoi</text>
+  <text x="1996" y="812" class="nt">Séance modifiée entre-temps, ou une autre</text>
+  <text x="1996" y="829" class="nt">tourne déjà. Un appui ouvre l'appli.</text>
+
+  <!-- ============ 7 · RÉGLAGES ============ -->
+  <rect x="2370" y="96" width="360" height="780" rx="20" fill="#0A0C0F"/>
+  <rect x="2370" y="96" width="360" height="44" rx="20" fill="#14171A"/>
+  <rect x="2370" y="120" width="360" height="20" fill="#14171A"/>
+  <text x="2386" y="124" class="band">7 · Réglages (onglet)</text>
+
+  <text x="2386" y="184" font-size="28" font-weight="800" fill="#F5F7F5">Tes réglages.</text>
+  <text x="2386" y="226" font-size="17" font-weight="800" fill="#F5F7F5">Séances et rappels</text>
+
+  <rect x="2386" y="240" width="328" height="72" rx="12" fill="#181C20"/>
+  <rect x="2400" y="262" width="22" height="22" rx="5" fill="none" stroke="#A0A8B0" stroke-width="2"/>
+  <text x="2438" y="268" font-size="15" font-weight="700" fill="#F5F7F5">Intervals.icu</text>
+  <text x="2438" y="288" font-size="12.5" fill="#A0A8B0">Choisir une séance planifiée au</text>
+  <text x="2438" y="304" font-size="12.5" fill="#A0A8B0">moment du calcul</text>
+
+  <rect x="2386" y="316" width="328" height="64" rx="8" fill="#181C20"/>
+  <rect x="2400" y="337" width="22" height="22" rx="5" fill="none" stroke="#A0A8B0" stroke-width="2"/>
+  <text x="2438" y="342" font-size="15" font-weight="700" fill="#F5F7F5">Rappels &amp; batterie</text>
+  <rect x="2638" y="327" width="64" height="24" rx="12" fill="#173A28"/>
+  <text x="2670" y="344" font-size="12" font-weight="700" fill="#5BE38A" text-anchor="middle">✓ Prêts</text>
+  <text x="2438" y="364" font-size="12.5" fill="#A0A8B0">Autorisations, batterie, tester un rappel</text>
+
+  <rect x="2386" y="384" width="328" height="84" rx="8" fill="#181C20" stroke="#C8F03C" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <path d="M2411 422 a7 7 0 0 1 14 0 v6 l3 4 h-20 l3 -4 z" fill="none" stroke="#A0A8B0" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M2415 436 a3 3 0 0 0 6 0" fill="none" stroke="#A0A8B0" stroke-width="2"/>
+  <text x="2438" y="412" font-size="15" font-weight="700" fill="#F5F7F5">Rappel de départ</text>
+  <text x="2438" y="434" font-size="12.5" fill="#A0A8B0">Une notification à l'heure</text>
+  <text x="2438" y="451" font-size="12.5" fill="#A0A8B0">prévue pour démarrer.</text>
+  <rect x="2648" y="410" width="52" height="32" rx="16" fill="#C8F03C"/>
+  <circle cx="2684" cy="426" r="12" fill="#0A0C0F"/>
+  <text x="2674" y="462" font-size="10.5" font-weight="700" fill="#C8F03C" text-anchor="middle">nouveau</text>
+
+  <rect x="2386" y="472" width="328" height="80" rx="12" fill="#181C20"/>
+  <rect x="2400" y="494" width="22" height="22" rx="5" fill="none" stroke="#A0A8B0" stroke-width="2"/>
+  <text x="2438" y="498" font-size="15" font-weight="700" fill="#F5F7F5">Rappels sur ma montre /</text>
+  <text x="2438" y="516" font-size="15" font-weight="700" fill="#F5F7F5">mon compteur</text>
+  <text x="2438" y="538" font-size="12.5" fill="#A0A8B0">Relayer les rappels de prise</text>
+
+  <text x="2386" y="584" font-size="17" font-weight="800" fill="#A0A8B0">Affichage …</text>
+
+  <text x="2386" y="620" class="lb">Coupé :</text>
+  <rect x="2386" y="630" width="328" height="84" rx="12" fill="#181C20"/>
+  <text x="2438" y="658" font-size="15" font-weight="700" fill="#F5F7F5">Rappel de départ</text>
+  <text x="2438" y="680" font-size="12.5" fill="#A0A8B0">Une notification à l'heure</text>
+  <text x="2438" y="697" font-size="12.5" fill="#A0A8B0">prévue pour démarrer.</text>
+  <rect x="2648" y="656" width="52" height="32" rx="16" fill="#2A3037" stroke="#A0A8B0" stroke-width="2"/>
+  <circle cx="2666" cy="672" r="8" fill="#A0A8B0"/>
+
+  <text x="2386" y="742" class="nt">Toute la ligne bascule (même motif que</text>
+  <text x="2386" y="758" class="nt">« Afficher les produits du ravito… »), 48 dp et plus.</text>
+  <text x="2386" y="780" class="nt">Actif par défaut. Coupé : alarmes et notification</text>
+  <text x="2386" y="796" class="nt">de départ retirées ; rallumé : reprogrammées.</text>
+  <text x="2386" y="820" class="nt">Rappels &amp; batterie, notifications bloquées :</text>
+  <text x="2386" y="836" font-size="11.5" fill="#F5F7F5">« Bloquées : aucun rappel de prise ni de départ »</text>
+
+  <!-- pied -->
+  <text x="30" y="904" font-size="12.5" fill="#4A5058">Téléphone dessiné à l'échelle du S25 (411 dp de large ramenés à 360 px). Largeurs des boutons estimées (police par défaut), à confirmer par capture (CA15). Montre et compteur : silhouettes génériques, sans marque.</text>
+  <text x="2730" y="928" font-size="12" fill="#4A5058" text-anchor="end">v1</text>
+</svg>

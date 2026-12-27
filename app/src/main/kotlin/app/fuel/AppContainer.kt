@@ -15,6 +15,7 @@ import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.intervals.IntervalsOAuthClient
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
+import app.fuel.reminders.DepartureReminders
 import app.fuel.reminders.LiveSessionController
 import app.fuel.repository.DisabledPlannedWorkoutSource
 import app.fuel.repository.IntervalsAuthorizer
@@ -38,7 +39,7 @@ import kotlinx.coroutines.SupervisorJob
  *
  * Les dépôts, clients HTTP et planificateurs y sont ajoutés par les tickets, sous forme de propriétés `by lazy`.
  */
-class AppContainer(private val appContext: Context, backgroundReporter: BackgroundErrorReporter) {
+class AppContainer(private val appContext: Context, val backgroundReporter: BackgroundErrorReporter) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
     val data: DataModule by lazy {
         DataModule(appContext, intervalsApiKeyAllowed = BuildConfig.INTERVALS_API_KEY_ENTRY) { clock.millis() }
@@ -65,6 +66,14 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
      * `appScope.launch` porte un `CoroutineName` ; une erreur imprévue y est signalée sans faire planter l'appli.
      */
     val appScope: CoroutineScope = appScopeOf(backgroundErrors)
+
+    /**
+     * Rappel de départ (ticket 126, ADR 015) : alarme unique et notification à l'heure prévue de la prochaine séance
+     * prête ; même planificateur et même horloge que la séance en cours.
+     */
+    val departureReminders: DepartureReminders by lazy {
+        DepartureReminders(appContext, data.sessionRepository, data.profileRepository, liveSession, clock)
+    }
 
     /** Rappels de la séance en cours (ticket 015, ADR 003) : alarmes, notifications, service ; état en Room. */
     val liveSession: LiveSessionController by lazy {
@@ -148,6 +157,8 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
         AppDataManagement(data.backup, liveSession, revokeIntervals = { intervalsAuthorizer.revokeForWipe() }) {
             upcomingWorkouts.clear()
             sessionPrecalculator.clear()
+            // Ticket 126 : alarme, notifications et mémoire du rappel de départ.
+            departureReminders.clearAll()
         }
     }
 

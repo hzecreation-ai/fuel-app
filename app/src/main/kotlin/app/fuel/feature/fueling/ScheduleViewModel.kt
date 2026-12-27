@@ -44,8 +44,11 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
-/** Message ponctuel (snackbar), puis consommé. */
-enum class ScheduleMessage { SAVED, WRITE_FAILED, DEFAULT_INTERVAL_SAVED, DEFAULT_RHYTHM_SAVED }
+/**
+ * Message ponctuel (snackbar), puis consommé. [NOTIFICATIONS_REFUSED] (ticket 126, maquette 126 écran 7) : autorisation des
+ * notifications refusée juste après l'enregistrement, avec « Régler » vers « Rappels & batterie ».
+ */
+enum class ScheduleMessage { SAVED, WRITE_FAILED, DEFAULT_INTERVAL_SAVED, DEFAULT_RHYTHM_SAVED, NOTIFICATIONS_REFUSED }
 
 /** Totaux glucides (g), eau (mL), sodium (mg). */
 data class NutrientTotals(val carbsGrams: Double, val waterMl: Double, val sodiumMg: Double)
@@ -558,6 +561,9 @@ class ScheduleViewModel(
     }
 
     fun onMessageShown() = _state.update { it.copy(message = null) }
+
+    /** Ticket 126 : autorisation des notifications refusée après l'enregistrement (rappel de départ et prises). */
+    fun onNotificationsRefused() = _state.update { it.copy(message = ScheduleMessage.NOTIFICATIONS_REFUSED) }
 
     // --- Triathlon (ticket 085-d3, revue de l'architecte du 085-d § 6) ---
 

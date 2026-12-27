@@ -77,6 +77,9 @@ const val BACKUP_FORMAT_ID: String = "app.fuel.backup"
  *
  * Ticket 097 (sans changement de version, ajout facultatif) : réglage `trainedGut` du profil ; absent = désactivé.
  *
+ * Ticket 126 (sans changement de version, ajout facultatif) : réglage `departureReminderEnabled` du profil ; absent =
+ * **actif** (défaut du réglage).
+ *
  * Ticket 084-d (sans changement de version, ajouts facultatifs, schéma 9) : `waterVenue`, `waterTempC`, `wetsuit` et
  * `feedSupport` des séances de natation ; absents (fichier plus ancien, séance à terre) = `null`.
  *
@@ -127,7 +130,9 @@ internal data class BackupProfile(
     /** Ticket 081 : produits du ravito sur les séances planifiées ; absent (fichier plus ancien) = désactivé. */
     val showPlanProducts: Boolean = false,
     /** Ticket 097 : intestin entraîné ; absent (fichier plus ancien) = désactivé. */
-    val trainedGut: Boolean = false
+    val trainedGut: Boolean = false,
+    /** Ticket 126 : rappel de départ ; absent (fichier plus ancien) = actif, comme le défaut du réglage. */
+    val departureReminderEnabled: Boolean = true
 ) {
     /** Applique le fichier au profil [current] : seuls avertissement accepté et identifiant d'athlète sont gardés. */
     fun applyTo(current: UserProfile): UserProfile = UserProfile(
@@ -143,7 +148,8 @@ internal data class BackupProfile(
         hydrationRhythmMin = hydrationRhythmMin,
         sipRemindersEnabled = sipRemindersEnabled,
         showPlanProducts = showPlanProducts,
-        trainedGut = trainedGut
+        trainedGut = trainedGut,
+        departureReminderEnabled = departureReminderEnabled
     )
 
     companion object {
@@ -158,7 +164,8 @@ internal data class BackupProfile(
             hydrationRhythmMin = profile.hydrationRhythmMin,
             sipRemindersEnabled = profile.sipRemindersEnabled,
             showPlanProducts = profile.showPlanProducts,
-            trainedGut = profile.trainedGut
+            trainedGut = profile.trainedGut,
+            departureReminderEnabled = profile.departureReminderEnabled
         )
     }
 }
