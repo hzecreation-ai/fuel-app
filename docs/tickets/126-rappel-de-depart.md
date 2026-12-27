@@ -1,6 +1,13 @@
 # Ticket 126 — Rappel de départ : notification « Démarrer » à l'heure prévue
 
-- **Statut** : Cadrage — maquette à valider par le porteur avant code
+- **Statut** : Maquette validée (27/12/2026) — 126-a (prototype et essais Garmin) à faire en premier
+
+> **Décision du porteur du 27/12/2026 sur la maquette** (`docs/design/126-rappel-de-depart.md`) : « Oui, défauts OK ». Donc :
+> 1. Libellés **A** : « Démarrer » · « Dans 5 min » · « Ne plus rappeler », avec repli **C** « Stop rappels » en 3e action si la capture du S25 montre une coupe.
+> 2. Fin des relances : 1 h après l'heure prévue ; le rappel de 9:00 annonce le dernier, notification retirée à 9:05 ; « Dans 5 min » ne repousse pas la limite ; balayer = « Dans 5 min ».
+> 3. Confirmation après « Démarrer » : « C'est parti · 1re prise à 8:20 », une vibration, retirée après 2 min (téléphone et montre).
+> 4. Natation (piscine et eau libre) et triathlon : pas de rappel de départ.
+> 5. Un seul interrupteur « Rappel de départ », actif par défaut, dans le menu Réglages, groupe « Séances et rappels » (pas dans « Rappels & batterie »).
 - **Taille** : M
 - **Agents** : product-owner (ce cadrage, recette), designer-ux (maquette de la notification, de sa version montre et du réglage), architecte (alarme de départ, démarrage depuis une notification, canal), developpeur, qa (revue + QA)
 - **Dépendances** : 015 (séance en cours, `LiveSessionController.start`), 040 (séance « prête » et ▶ de l'accueil, `PlannedSessionStart.canStart`), 023 (séance modifiée, « à recalculer »), 016 (« Je l'ai faite », `recordAsDone`), BUG-155 (annuler un démarrage, `cancelStart`), 084-g (sport sans rappel pendant l'effort), 085-e (triathlon en séance) ; ADR 003 (alarmes exactes) ; protocole de relais Garmin du 002 (RAP-2, non encore exécuté sur appareil)

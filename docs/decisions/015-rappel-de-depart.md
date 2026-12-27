@@ -1,6 +1,6 @@
 # ADR 015 — Rappel de départ avec actions « Démarrer », « Relancer » et « Annuler »
 
-- **Statut** : **Proposée** (27/12/2026, architecte). À valider par le porteur. **L'essai Garmin G1 (§ 6) passe avant toute maquette et tout code.**
+- **Statut** : **Acceptée** (27/12/2026 : maquette et défauts validés par le porteur, voir ticket 126). Écarts tranchés : interrupteur dans le menu Réglages (pas dans « Rappels & batterie ») ; pas de rappel pour la natation en eau libre (Q4) ; balayer = « Dans 5 min » (Q2). **L’essai Garmin 126-a passe avant tout code de production.**
 - **Besoin** : validé par le porteur le 27/12/2026 (ticket 126, en cours d'écriture par le PO). Précision du porteur du 27/12 : trois actions, dans cet ordre : « Démarrer », « Relancer », « Annuler ». Le libellé définitif de « Annuler » sera fixé sur la maquette (par exemple « Ne plus rappeler »).
 - **Liens** : ADR 003 (rappels pendant l'effort, alarmes exactes, FGS `specialUse`), ADR 007 (erreurs en arrière-plan, `goAsync`), tickets 002 et 015 (protocole S25 + Garmin, **jamais exécuté**), RAP-1, RAP-2, R4, architecture § 8.3 et § 9.
 

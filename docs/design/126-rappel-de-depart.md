@@ -1,6 +1,6 @@
 # Design 126 — Rappel de départ
 
-> designer-ux, 27/12/2026. **À valider par le porteur avant tout code.** Ticket : `docs/tickets/126-rappel-de-depart.md`. ADR : `docs/decisions/015-rappel-de-depart.md` (Proposée). Charte : `024-j-specs.md` (jetons, kit), `principes.md` (ton, règles d'effort), `015-seance-en-cours.md` (notifications existantes).
+> designer-ux, 27/12/2026. **Validé par le porteur le 27/12/2026 (« Oui, défauts OK ») : libellés A, repli C.** Ticket : `docs/tickets/126-rappel-de-depart.md`. ADR : `docs/decisions/015-rappel-de-depart.md` (Proposée). Charte : `024-j-specs.md` (jetons, kit), `principes.md` (ton, règles d'effort), `015-seance-en-cours.md` (notifications existantes).
 > Planche : `126-rappel-de-depart.svg` (7 écrans de 360 × 780). Rendu : `rendus/126-rappel-de-depart.png` et zooms `-ecran1` à `-ecran7`, produits par `bash scripts/render-maquettes.sh once 126-rappel-de-depart`.
 > Exemple partout : « Sortie longue », vélo 4 h, prévue lundi 28/12 à 8:00, une prise toutes les 20 min (1re à 8:20, 12 prises).
 
