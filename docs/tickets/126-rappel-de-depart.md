@@ -169,7 +169,7 @@ Prototype debug `feature/126-a-prototype` (f1f92a9b), relance réglée à 1 min 
 | G1-c — 265S hors activité | ✅ notification et actions relayées. Ordre sur la montre : « Ignorer » (Garmin) · **« Démarrer »** · « Dans 5 min » · « Ne plus rappeler » · « Bloquer l'app » (Garmin) |
 | G3 — actions depuis la 265S, téléphone verrouillé en poche | ✅ « Démarrer » reçu en < 1 s, `FGS_OK` (démarrage du service de premier plan accepté) ; « Dans 5 min » : la notification revient ; « Ne plus rappeler » : relances arrêtées |
 | G6 — balayage sur le téléphone | ✅ `DISMISSED` journalisé, la relance suivante revient (balayer = « Dans 5 min ») |
-| G1-e/f — Edge 1030 | ❌ **aucune notification reçue**, réglages Garmin Connect et Edge vérifiés par le porteur. Cause inconnue (pas propre aux actions : même le texte n'arrive pas). Limite à écrire dans l'aide (RAP-2 CA3) ; à revoir pendant une vraie sortie |
+| G1-e/f — Edge 1030 | ❌ **aucune notification reçue**, hors activité **et pendant une activité lancée** (essai refait par le porteur), réglages Garmin Connect et Edge vérifiés par le porteur. Cause inconnue (pas propre aux actions : même le texte n'arrive pas). Limite à écrire dans l'aide (RAP-2 CA3) |
 | G1-d — 265S pendant une activité ; G2 revibration ; G4 Doze ; G5 gants | Non faits (non bloquants) : à observer lors de la première vraie sortie avec la version livrée |
 
 **Conclusion** : le besoin est faisable tel quel sur le S25 et la Forerunner 265S. Aucune adaptation des libellés. Le développement (126-c à 126-f) peut partir.
